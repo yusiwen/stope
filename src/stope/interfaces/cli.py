@@ -427,8 +427,13 @@ def _bench_rerank(args: argparse.Namespace) -> int:
         "holdout_rows": conditions["fused"]["holdout"]["rows"],
         "alpha.best": alpha_best,
         "rerank_pool": args.rerank_pool,
+        # Recorded explicitly so no reader (including a future me) has to infer them: the r2 write-up
+        # initially quoted fusion's hit@1 as the cross-encoder's, which happened to be a different number.
+        "hit_at_1.fused": base["hit_at_1"],
         "hit_at_5.fused": base["hit_at_5"],
         "mrr.fused": base["mrr"],
+        "hit_at_5_holdout.fused": conditions["fused"]["holdout"]["hit_at_5"],
+        "mrr_holdout.fused": conditions["fused"]["holdout"]["mrr"],
         "p95_ms.fused": conditions["fused"]["p95_ms"],
     }
     for point in strength_curve:

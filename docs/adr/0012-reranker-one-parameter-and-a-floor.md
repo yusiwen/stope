@@ -81,7 +81,7 @@ hit@5 falls). Measured against the r1 benchmark — which stays in the repositor
 
 | condition | hit@1 | hit@5 | MRR | holdout hit@5 | holdout MRR |
 |---|---:|---:|---:|---:|---:|
-| fusion | 0.4375 | 0.8438 | 0.5307 | 0.8571 | 0.5119 |
+| fusion | 0.3750 | 0.8438 | 0.5307 | 0.8571 | 0.5119 |
 | r1 structural (5 features) | 0.4062 | 0.8438 | 0.5876 | 0.8571 | 0.5381 |
 | **r2 structural (6 features)** | **0.5938** | **0.9375** | **0.7398** | **1.0** | **0.7619** |
 | r2 with the floor switched off | 0.5938 | 0.9062 | 0.7384 | 1.0 | 0.7619 |
