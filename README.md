@@ -12,7 +12,7 @@ companion book, *Search over Source*.
 
 ## Status
 
-**M3 (fused retrieval).** Working today:
+**M4 (chunk-level incremental indexing).** Working today:
 
 - `stope index <repo>` — scan, filter (binaries, secrets, vendored trees), chunk, store in SQLite
 - `stope find "<query>"` — lexical, dense or fused retrieval (`--signal bm25|dense|fused`),
@@ -25,10 +25,14 @@ companion book, *Search over Source*.
 - `stope incremental` — property test: incremental index must equal a full rebuild
 
 Also: `stope eval --curve` sweeps the fusion weight, `stope bench` emits the milestone benchmark, and
-`stope incremental` proves incremental indexing equals a full rebuild.
+`stope incremental` proves incremental indexing equals a full rebuild — content *and* vectors.
 
 Measured on `psf/requests` (32 symbol-level queries): BM25 hit@5 0.500, dense 0.812, fused 0.844
 (`α=0.6`) at p95 48 ms in-process.
+
+Incremental cost of a one-line edit: **25 of 409 chunks re-embedded** (ratio 0.0611) at 62.6 ms mean,
+against 1.0 and 525.7 ms when file granularity is forced with `--reuse file`. A pure line shift embeds
+nothing.
 
 Note for interactive use: a one-shot CLI call with a dense signal also pays ~285 ms to load the
 embedding model. `--signal bm25` avoids it entirely; a resident process (MCP, M6) is the real fix.
@@ -39,6 +43,13 @@ defaults to `TMPDIR`, and a cache under a pruned scratch directory turns "downlo
 "download every few days".
 
 Not yet: reranking (M5), MCP server (M6), a second language (M7).
+
+## Why the incremental decision is per chunk
+
+Identity is `(path, content hash, symbol)` — content plus the fields that appear in the embedded text.
+Position is deliberately excluded: an insertion at the top of a file shifts every span below it, so a
+positional identity would invalidate the whole file on the most common edit there is. See
+`docs/adr/0011-chunk-identity.md`.
 
 ## Install
 
@@ -84,6 +95,7 @@ $ stope find "send the prepared request" -k 3
 | Limitation | Lands at |
 |---|---|
 | No reranking; ranking is whatever BM25 + cosine agreement says | M5 |
+| Renaming a symbol or moving a file still re-embeds (both are in the embedded text) | by design; see ADR-0011 |
 | Dense retrieval needs 45 s to index and ~40 ms per query | accepted at M3; measured in every benchmark |
 | No ANN index: exact cosine over the whole matrix | until a few hundred thousand chunks (M7) |
 | CJK text is one token per run (FTS5 `unicode61`): no word-level match | recorded in every benchmark, revisit at M3 |

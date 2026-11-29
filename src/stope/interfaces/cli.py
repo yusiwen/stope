@@ -31,7 +31,7 @@ from ..eval.golden import (
     union_coverage,
     weight_curve,
 )
-from ..eval.incremental import equivalence
+from ..eval.incremental import equivalence, reuse_bench
 from ..index import index_repo, connect, default_db_path, verify as verify_index
 from ..scan import DEFAULT_MAX_BYTES
 from ..search import search
@@ -41,6 +41,10 @@ MILESTONE_GATES: dict[str, tuple[str, str]] = {
     "M1": (
         "30 symbol-level queries scored over the public corpus, with a ripgrep baseline recorded",
         "rows>=30 and hit_at_5.bm25 present and hit_at_5.rg present",
+    ),
+    "M4": (
+        "a one-line edit inside a function re-embeds at most a tenth of that file's chunks, strictly fewer than file-granular re-indexing, and the resulting index (content and vectors) equals a full rebuild",
+        "reembed_ratio.chunk<=0.10 and chunk<file and content_equal and vectors_equal and integrity_ok",
     ),
     "M3": (
         "the semantic signal closes the vocabulary gap (dense beats BM25 by >=10 hit@5 points), and fusion regresses neither signal on the full set nor on the untouched holdout; the dense weight is chosen on a tune split, and the union loss is reported as a diagnostic rather than gated",
@@ -240,8 +244,79 @@ def _p95(values: list[float]) -> float:
     return ordered[idx]
 
 
+def _bench_reuse(args: argparse.Namespace) -> int:
+    """M4: what one keystroke costs, measured on both reuse granularities.
+
+    Deliberately does not touch the golden set — this milestone is not about retrieval quality, it is
+    about how much of the index an edit invalidates. The retrieval numbers are proved unchanged by the
+    equivalence check at the end of every mutation run, not by re-scoring the same queries.
+    """
+    report = reuse_bench(
+        args.root,
+        edits=args.edits,
+        seed=args.seed,
+        sample=args.sample_files,
+        backend=args.embed_backend,
+        model=args.embed_model,
+    )
+    modes = report["modes"]
+    chunk_mode = modes.get("chunk", {})
+    file_mode = modes.get("file", {})
+
+    metrics: dict[str, float | int | str] = {
+        "edits": report["edits"],
+        "sample_files": report["sample"],
+        "reembed_ratio.chunk": chunk_mode.get("reembed_ratio", 0.0),
+        "reembed_ratio.file": file_mode.get("reembed_ratio", 0.0),
+        "ratio_speedup": report.get("ratio_speedup") or 0.0,
+        "chunks_in_touched.chunk": chunk_mode.get("chunks_in_touched_files", 0),
+        "chunks_embedded.chunk": chunk_mode.get("chunks_embedded", 0),
+        "chunks_embedded.file": file_mode.get("chunks_embedded", 0),
+        "mean_ms.chunk": chunk_mode.get("mean_ms", 0.0),
+        "p95_ms.chunk": chunk_mode.get("p95_ms", 0.0),
+        "mean_ms.file": file_mode.get("mean_ms", 0.0),
+        "content_equal": 1 if chunk_mode.get("content_equal") else 0,
+        "vectors_equal": 1 if chunk_mode.get("vectors_equal") else 0,
+        "vector_max_delta": chunk_mode.get("vector_max_delta", 0.0),
+        "integrity_ok": 1 if chunk_mode.get("integrity_ok") else 0,
+    }
+    if args.embed_backend:
+        metrics["embed_backend"] = args.embed_backend
+
+    assertion, threshold = MILESTONE_GATES.get("M4", ("unspecified", "manual"))
+    passed = (
+        float(metrics["reembed_ratio.chunk"]) <= 0.10
+        and float(metrics["reembed_ratio.chunk"]) < float(metrics["reembed_ratio.file"])
+        and bool(metrics["content_equal"])
+        and bool(metrics["vectors_equal"])
+        and bool(metrics["integrity_ok"])
+    )
+
+    payload = build_benchmark(
+        milestone="M4",
+        corpus={"name": args.corpus, "commit": args.corpus_commit, "files": report["sample"]},
+        metrics=metrics,
+        assertion=assertion,
+        passed=passed,
+        threshold=threshold,
+        extras={"reuse": report},
+    )
+    if args.out:
+        path = write_benchmark(payload, args.out)
+        print(f"wrote {path}")
+    if args.json:
+        _emit(payload, True)
+    else:
+        print(f"milestone M4: pass={passed}  ({threshold})")
+        for key, value in metrics.items():
+            print(f"  {key:<22} {value}")
+    return 0 if passed else 1
+
+
 def cmd_bench(args: argparse.Namespace) -> int:
     """Emit a benchmark for a milestone. Nothing here is typed by a human."""
+    if args.milestone == "M4":
+        return _bench_reuse(args)
     root = args.root
     golden = load_golden(args.golden)
     db_path = _db_for(args)
@@ -403,7 +478,14 @@ def cmd_bench(args: argparse.Namespace) -> int:
 
 
 def cmd_incremental(args: argparse.Namespace) -> int:
-    result = equivalence(args.root, mutations=args.mutations, seed=args.seed, sample=args.sample)
+    result = equivalence(
+        args.root,
+        mutations=args.mutations,
+        seed=args.seed,
+        sample=args.sample,
+        backend=args.embed_backend,
+        reuse=args.reuse,
+    )
     if args.json:
         _emit(result, True)
     else:
@@ -428,6 +510,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-dense", action="store_true", help="skip embeddings (lexical-only index)")
     p.add_argument("--embed-backend", choices=["fastembed", "hashing"])
     p.add_argument("--embed-model")
+    p.add_argument(
+        "--reuse",
+        choices=["chunk", "file"],
+        default="chunk",
+        help="granularity of the incremental decision (chunk = keep unchanged chunks, file = rebuild changed files)",
+    )
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_index)
 
@@ -457,7 +545,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("eval", help="score the golden set")
     p.add_argument("--root", default=".")
     p.add_argument("--db")
-    p.add_argument("--golden", required=True)
+    p.add_argument("--golden", help="required for every milestone that scores the golden set (not M4)")
     p.add_argument("-k", type=int, default=10)
     p.add_argument("--signal", choices=["bm25", "dense", "fused"], default="bm25")
     p.add_argument("--alpha", type=float, default=0.5)
@@ -470,13 +558,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--milestone", required=True)
     p.add_argument("--root", default=".")
     p.add_argument("--db")
-    p.add_argument("--golden", required=True)
+    p.add_argument("--golden", help="required for every milestone that scores the golden set (not M4)")
     p.add_argument("--corpus", required=True)
     p.add_argument("--corpus-commit", default="unknown")
     p.add_argument("-k", type=int, default=10)
     p.add_argument("--reps", type=int, default=3)
     p.add_argument("--curve", action="store_true", help="sweep the dense weight (implied for M3)")
     p.add_argument("--rg", action="store_true")
+    p.add_argument("--embed-backend", choices=["fastembed", "hashing"], help="M4: embedding backend for the sandbox")
+    p.add_argument("--embed-model")
+    p.add_argument("--edits", type=int, default=30, help="M4: how many one-line edits to measure")
+    p.add_argument("--sample-files", type=int, default=30, help="M4: corpus files to copy into the sandbox")
+    p.add_argument("--seed", type=int, default=0, help="M4: mutation seed")
     p.add_argument("--out")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_bench)
@@ -486,6 +579,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mutations", type=int, default=20)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--sample", type=int, default=60)
+    p.add_argument("--embed-backend", choices=["fastembed", "hashing"])
+    p.add_argument("--reuse", choices=["chunk", "file"], default="chunk")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_incremental)
 

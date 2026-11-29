@@ -15,7 +15,7 @@ from typing import Any, Iterable
 #: read an index whose schema_version it does not know. v2 added files.parse_status
 #: (parsed / degraded / fallback) and symbol attribution on every chunk; v3 added
 #: chunk_vectors for the dense signal.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 #: Languages we can chunk. ``other`` is scanned but degraded to line windows.
 LANGUAGES = {
@@ -135,13 +135,15 @@ class IndexStats:
     unchanged: int = 0
     removed: int = 0
     chunks: int = 0
-    reused_chunks: int = 0
+    reused_chunks: int = 0  # chunks not re-embedded: unchanged files + chunks reused inside changed ones
     files_parsed: int = 0
     files_degraded: int = 0
     files_fallback: int = 0
     chunks_function: int = 0
     chunks_class: int = 0
     chunks_module: int = 0
+    chunks_new: int = 0
+    chunks_dropped: int = 0
     chunks_embedded: int = 0
     embed_model: str = ""
     elapsed_ms: int = 0

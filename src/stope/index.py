@@ -20,6 +20,7 @@ import hashlib
 import os
 import sqlite3
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 from . import chunk_ast, vectors
@@ -101,16 +102,74 @@ def _drop_file_chunks(conn: sqlite3.Connection, file_id: int) -> int:
     row = conn.execute("SELECT COUNT(*) AS n FROM chunks WHERE file_id = ?", (file_id,)).fetchone()
     n = row["n"] if row else 0
     conn.execute("DELETE FROM chunks_fts WHERE rowid IN (SELECT id FROM chunks WHERE file_id = ?)", (file_id,))
-    conn.execute("DELETE FROM chunks WHERE file_id = ?", (file_id,))
+    conn.execute("DELETE FROM chunks WHERE file_id = ?", (file_id,))  # vectors cascade
     return n
 
 
-def _insert_chunks(
-    conn: sqlite3.Connection, file_id: int, pieces: list[tuple[int, int, str, str, str | None, str]]
+def _drop_chunks(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> None:
+    """Delete chunks by id: FTS row, chunk row, and (by cascade) the vector."""
+    for chunk_id in chunk_ids:
+        conn.execute("DELETE FROM chunks_fts WHERE rowid = ?", (chunk_id,))
+        conn.execute("DELETE FROM chunks WHERE id = ?", (chunk_id,))
+
+
+def plan_reuse(
+    conn: sqlite3.Connection,
+    file_id: int,
+    pieces: Sequence[tuple[int, int, str, str, str | None, str]],
+) -> tuple[dict[int, int], int]:
+    """Match new chunk pieces against the file's existing chunks; return ``(piece index -> chunk id, dropped)``.
+
+    A chunk is identifiable by **content plus symbol**, not by position. Positions are the one thing an
+    edit always destroys: inserting a line at the top of a file shifts every span below it, so any
+    line-number or ordinal identity would mark every chunk stale and force a full re-embedding of the
+    file — which is exactly what M1-M3 did.
+
+    ``symbol`` is part of the key because it is part of the embedded text; the same body under a renamed
+    function is a different vector, so reusing it would keep a stale embedding.
+
+    Duplicates (a file with two identical functions) are matched in document order, so repeated runs
+    against the same content are stable rather than shuffling ids.
+    """
+    rows = conn.execute(
+        "SELECT id, sha256, symbol FROM chunks WHERE file_id = ? ORDER BY ord", (file_id,)
+    ).fetchall()
+    pool: dict[tuple[str, str | None], list[int]] = {}
+    for row in rows:
+        pool.setdefault((row["sha256"], row["symbol"]), []).append(int(row["id"]))
+
+    kept: dict[int, int] = {}
+    for index, (_start, _end, _body, digest, symbol, _kind) in enumerate(pieces):
+        bucket = pool.get((digest, symbol))
+        if bucket:
+            kept[index] = bucket.pop(0)
+
+    stale = [chunk_id for bucket in pool.values() for chunk_id in bucket]
+    if stale:
+        _drop_chunks(conn, stale)
+    return kept, len(stale)
+
+
+def _write_chunks(
+    conn: sqlite3.Connection,
+    file_id: int,
+    pieces: list[tuple[int, int, str, str, str | None, str]],
+    kept: dict[int, int],
 ) -> list[tuple[int, str | None, str]]:
-    """Insert chunks and return ``(chunk_id, symbol, body)`` for the dense pass."""
-    inserted: list[tuple[int, str | None, str]] = []
+    """Write the file's chunks, reusing the ones in ``kept``; return the new ones needing vectors.
+
+    A reused chunk keeps its id, its FTS row and its vector — only its position is updated. That is the
+    whole saving: unchanged text costs no embedding, no FTS write and no row churn.
+    """
+    pending: list[tuple[int, str | None, str]] = []
     for ord_, (start, end, body, digest, symbol, kind) in enumerate(pieces):
+        reused = kept.get(ord_)
+        if reused is not None:
+            conn.execute(
+                "UPDATE chunks SET ord = ?, start_line = ?, end_line = ?, symbol_kind = ? WHERE id = ?",
+                (ord_, start, end, kind, reused),
+            )
+            continue
         cur = conn.execute(
             "INSERT INTO chunks(file_id, ord, start_line, end_line, text, sha256, symbol, symbol_kind)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -118,8 +177,8 @@ def _insert_chunks(
         )
         chunk_id = int(cur.lastrowid or 0)
         conn.execute("INSERT INTO chunks_fts(rowid, text) VALUES (?, ?)", (chunk_id, body))
-        inserted.append((chunk_id, symbol, body))
-    return inserted
+        pending.append((chunk_id, symbol, body))
+    return pending
 
 
 def _chunk_file(text: str, language: str, *, max_chars: int) -> tuple[list[tuple[int, int, str, str, str | None, str]], str]:
@@ -142,8 +201,17 @@ def index_repo(
     dense: bool = True,
     backend: str | None = None,
     model: str | None = None,
+    reuse: str = "chunk",
 ) -> IndexStats:
-    """Bring the index for ``root`` up to date. Idempotent; safe to interrupt."""
+    """Bring the index for ``root`` up to date. Idempotent; safe to interrupt.
+
+    ``reuse`` selects the granularity of the incremental decision:
+
+    * ``"chunk"`` (default) — a changed file keeps every chunk whose content and symbol survived; only
+      genuinely new chunks are embedded. An edit inside one function re-embeds one chunk.
+    * ``"file"`` — every chunk of a changed file is rebuilt, which is what M1-M3 did. Kept so the
+      benchmark can measure the difference instead of asserting it.
+    """
     started = time.monotonic()
     root_path = Path(root).resolve()
     stats = IndexStats()
@@ -176,7 +244,6 @@ def index_repo(
 
             if prev:
                 file_id = prev[0]
-                _drop_file_chunks(conn, file_id)
                 conn.execute(
                     "UPDATE files SET sha256 = ?, size = ?, language = ?, parse_status = 'fallback' WHERE id = ?",
                     (ref.sha256, ref.size, ref.language, file_id),
@@ -197,7 +264,17 @@ def index_repo(
 
             pieces, status = _chunk_file(text, ref.language, max_chars=max_chars)
             conn.execute("UPDATE files SET parse_status = ? WHERE id = ?", (status, file_id))
-            inserted = _insert_chunks(conn, file_id, pieces)
+
+            kept: dict[int, int] = {}
+            if prev and reuse == "chunk":
+                kept, dropped = plan_reuse(conn, file_id, pieces)
+                stats.chunks_dropped += dropped
+                stats.reused_chunks += len(kept)
+            elif prev:
+                stats.chunks_dropped += _drop_file_chunks(conn, file_id)
+
+            inserted = _write_chunks(conn, file_id, pieces, kept)
+            stats.chunks_new += len(inserted)
             pending.extend((chunk_id, ref.path, symbol, body) for chunk_id, symbol, body in inserted)
             stats.indexed += 1
             stats.chunks += len(pieces)
@@ -217,7 +294,7 @@ def index_repo(
 
         for path, (file_id, _sha) in existing.items():
             if path not in seen:
-                _drop_file_chunks(conn, file_id)
+                stats.chunks_dropped += _drop_file_chunks(conn, file_id)
                 conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
                 stats.removed += 1
 
