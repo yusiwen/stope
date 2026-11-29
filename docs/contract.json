@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "tag": "charter/v1",
+  "charter_version": "0.1",
+  "charter_sha256": "fe81764db6518f459d7180db09ee7a489c938cfcbf2eb3c780999c97766da93f",
+  "generated_at": "2026-11-29T14:12:15Z",
+  "milestones": [
+    {
+      "id": "M0",
+      "deliverable": "Repo skeleton, two public sample corpora, three instruments stubbed",
+      "assertion": "`make eval` runs and prints an empty baseline",
+      "chapters": "0–1",
+      "fallback": "—"
+    },
+    {
+      "id": "M1",
+      "deliverable": "Scan/filter + SQLite schema + BM25 + `cairn find`",
+      "assertion": "30 symbol-level queries scored; compared against a `rg` baseline",
+      "chapters": "2–4",
+      "fallback": "If BM25 alone clears hit@5 ≥ 0.85, re-evaluate how much semantic search v1 needs"
+    },
+    {
+      "id": "M2",
+      "deliverable": "tree-sitter chunking + coverage report + degradation path",
+      "assertion": "≥ 95% of files chunked on syntax boundaries; coverage table per language",
+      "chapters": "5–7",
+      "fallback": "Coverage < 80% → chapter 1 becomes \"code you cannot parse\""
+    },
+    {
+      "id": "M3",
+      "deliverable": "Dense retrieval + fusion + `--explain`",
+      "assertion": "Fusion beats the best single signal by ≥ 5 points hit@5, with a weight curve",
+      "chapters": "8–10",
+      "fallback": "< 5 points → inspect the golden set, not the model"
+    },
+    {
+      "id": "M4",
+      "deliverable": "Incremental indexing + transactions + `verify`",
+      "assertion": "Property test: 1,000 random mutations → index byte-identical to a full rebuild",
+      "chapters": "11–13",
+      "fallback": "**Stop point.** Cannot reach equivalence → ship \"fast full rebuild\" and write that trade-off as a chapter"
+    },
+    {
+      "id": "M5",
+      "deliverable": "Context expansion + optional rerank",
+      "assertion": "Rerank gain/latency curve; documented default",
+      "chapters": "14–15",
+      "fallback": "No gain → the chapter becomes \"why I shipped without a reranker\""
+    },
+    {
+      "id": "M6",
+      "deliverable": "MCP server + a real agent workflow",
+      "assertion": "An agent uses it to locate, edit and pass tests on a real change",
+      "chapters": "16–18",
+      "fallback": "Agent friction means the interface is wrong"
+    },
+    {
+      "id": "M7",
+      "deliverable": "Second language + multi-repo + performance",
+      "assertion": "Every SLO row in §4 green",
+      "chapters": "19–21",
+      "fallback": "Drop a row (multi-repo first) rather than miss the date"
+    },
+    {
+      "id": "M8",
+      "deliverable": "v1.0: packaging, docs, `cairn doctor`",
+      "assertion": "A stranger installs and indexes in under ten minutes",
+      "chapters": "22–24",
+      "fallback": "—"
+    }
+  ],
+  "acceptance_bars": {},
+  "index_schema_version": 1,
+  "corpora": {
+    "baseline": "psf/requests",
+    "stress": "private wiki export (aggregate metrics only)"
+  },
+  "benchmark_schema": 1,
+  "gate_statuses": [
+    "pending",
+    "pass",
+    "fail",
+    "blocked",
+    "superseded"
+  ]
+}
