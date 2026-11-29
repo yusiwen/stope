@@ -68,18 +68,29 @@ def _emit(payload: Any, as_json: bool) -> None:
 
 
 def _fmt_hits(hits: Sequence[Any]) -> str:
+    """Render hits with the explanation their signal can actually provide.
+
+    A fused hit explains itself with two ranks (that is what RRF used); a BM25 hit explains itself with
+    the query terms it matched. Printing "matched 0/? terms" for a fused hit — which is what a
+    one-size-fits-all formatter does — is worse than printing nothing.
+    """
     if not hits:
         return "  (no results)"
     lines = []
     for i, hit in enumerate(hits, start=1):
         symbol = f"  [{hit.symbol}]" if hit.symbol else ""
         lines.append(f"  {i:>2}. {hit.ref()}  score={hit.score:.4f}{symbol}")
-        if hit.explain:
-            terms = ",".join(hit.explain.get("matched_terms", []))
+        detail = hit.explain or {}
+        if "bm25_rank" in detail or "dense_rank" in detail:
             lines.append(
-                f"      matched {hit.explain.get('matched_terms_count', len(hit.explain.get('matched_terms', [])))}"
-                f"/{hit.explain.get('terms_in_query', '?')} terms ({terms});"
-                f" margin={hit.explain.get('score_margin')}"
+                f"      fused: bm25_rank={detail.get('bm25_rank')} dense_rank={detail.get('dense_rank')}"
+                f" rrf={detail.get('rrf')} weights(bm25={detail.get('weight_bm25')}, dense={detail.get('weight_dense')})"
+            )
+        elif "matched_terms" in detail:
+            terms = ",".join(detail.get("matched_terms", [])) or "-"
+            lines.append(
+                f"      bm25: matched {len(detail.get('matched_terms', []))}/{detail.get('terms_in_query', '?')}"
+                f" terms ({terms}); margin={detail.get('score_margin')}"
             )
     return "\n".join(lines)
 

@@ -28,7 +28,10 @@ Also: `stope eval --curve` sweeps the fusion weight, `stope bench` emits the mil
 `stope incremental` proves incremental indexing equals a full rebuild.
 
 Measured on `psf/requests` (32 symbol-level queries): BM25 hit@5 0.500, dense 0.812, fused 0.844
-(`α=0.6`) at p95 48 ms.
+(`α=0.6`) at p95 48 ms in-process.
+
+Note for interactive use: a one-shot CLI call with a dense signal also pays ~285 ms to load the
+embedding model. `--signal bm25` avoids it entirely; a resident process (MCP, M6) is the real fix.
 
 Not yet: reranking (M5), MCP server (M6), a second language (M7).
 
