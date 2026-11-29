@@ -12,7 +12,7 @@ companion book, *Search over Source*.
 
 ## Status
 
-**M5 (second-stage reranking).** Working today:
+**M6 (MCP server).** Working today:
 
 - `stope index <repo>` — scan, filter (binaries, secrets, vendored trees), chunk, store in SQLite
 - `stope find "<query>"` — lexical, dense or fused retrieval (`--signal bm25|dense|fused`),
@@ -24,7 +24,10 @@ companion book, *Search over Source*.
 - `stope bench --milestone …` — emits the benchmark JSON a milestone gate consumes
 - `stope incremental` — property test: incremental index must equal a full rebuild
 
-Also: `stope find ... --rerank structural|ce` reorders the top of the list with a second stage
+Also: `stope mcp` serves the index over MCP (stdio JSON-RPC) with four tools — `find`, `stat`, `verify`,
+`index` — so an agent can search, check coverage, check integrity and re-index; `stope workflow` runs the
+locate→edit→test loop against a sandbox copy. `stope find ... --rerank structural|ce` reorders the top of
+the list with a second stage
 (`--explain` shows every feature's contribution); `stope eval --curve` sweeps the fusion weight, `stope bench` emits the milestone benchmark, and
 `stope incremental` proves incremental indexing equals a full rebuild — content *and* vectors.
 
@@ -50,7 +53,11 @@ Model weights are cached at `$STOPE_MODEL_CACHE`, else `$XDG_CACHE_HOME/stope/mo
 defaults to `TMPDIR`, and a cache under a pruned scratch directory turns "download once" into
 "download every few days".
 
-Not yet: MCP server (M6), a second language (M7).
+Measured (M6): a resident MCP server answers in 25.4 ms p95 where a one-shot CLI call costs 397.6 ms —
+the 285 ms model load disappears when the process stays up. The scripted workflow locates the target
+symbol at rank 1, edits it and passes its own tests in one pass.
+
+Not yet: a second language and multi-repo (M7), packaging and `doctor` (M8).
 
 ## Why the incremental decision is per chunk
 
@@ -123,6 +130,9 @@ src/stope/
   index.py         SQLite schema, incremental update, integrity checks
   search.py        bm25 | dense | fused retrieval, plus the two-stage plumbing
   rerank.py        second stage: structural features (one tuned strength) and a cross-encoder
+  mcp_server.py    MCP over stdio: initialize / tools/list / tools/call, four tools
+  mcp_client.py    in-process and subprocess clients (the subprocess one is what proves the transport)
+  workflow.py      the friction test: locate, edit, pass tests — scripted or model-driven policy
   eval/            golden set, coverage, boundary integrity, incremental equivalence
   interfaces/      cli (mcp and api arrive later)
 docs/adr/          architecture decision records
