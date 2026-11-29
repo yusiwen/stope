@@ -33,6 +33,11 @@ Measured on `psf/requests` (32 symbol-level queries): BM25 hit@5 0.500, dense 0.
 Note for interactive use: a one-shot CLI call with a dense signal also pays ~285 ms to load the
 embedding model. `--signal bm25` avoids it entirely; a resident process (MCP, M6) is the real fix.
 
+Model weights are cached at `$STOPE_MODEL_CACHE`, else `$XDG_CACHE_HOME/stope/models`, else
+`~/.cache/stope/models` (~65 MB for `bge-small-en-v1.5`). The path is explicit because fastembed
+defaults to `TMPDIR`, and a cache under a pruned scratch directory turns "download once" into
+"download every few days".
+
 Not yet: reranking (M5), MCP server (M6), a second language (M7).
 
 ## Install

@@ -12,13 +12,20 @@ offline. Three rules follow from that:
    a score from an unknown model is not evidence.
 
 `STOPE_EMBED_BACKEND` selects the backend (`fastembed` by default, `hashing` for tests);
-`STOPE_EMBED_MODEL` overrides the model name.
+`STOPE_EMBED_MODEL` overrides the model name; `STOPE_MODEL_CACHE` overrides where weights are cached.
+
+**Where the weights live is part of "offline".** `fastembed`'s default cache is
+`tempfile.gettempdir()/fastembed_cache`, and on a machine where `TMPDIR` points at a scratch directory
+that is periodically pruned, "download the model once" quietly becomes "download it every few days" —
+the tool still works, so nobody notices until they are offline. So the cache path is explicit here:
+`$STOPE_MODEL_CACHE`, else `$XDG_CACHE_HOME/stope/models`, else `~/.cache/stope/models`.
 """
 
 from __future__ import annotations
 
 import hashlib
 import os
+from pathlib import Path
 from typing import Protocol, Sequence
 
 import numpy as np
@@ -69,14 +76,25 @@ class HashingEmbedder:
         return _normalise(out)
 
 
+def default_model_cache() -> Path:
+    """A stable, non-temporary place for model weights (see the module docstring)."""
+    override = os.environ.get("STOPE_MODEL_CACHE")
+    if override:
+        return Path(override).expanduser()
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return base / "stope" / "models"
+
+
 class FastEmbedBackend:
     """ONNX-backed embedding via `fastembed` (no torch, no network after the first fetch)."""
 
-    def __init__(self, model_name: str = DEFAULT_MODEL) -> None:
+    def __init__(self, model_name: str = DEFAULT_MODEL, cache_dir: str | Path | None = None) -> None:
         from fastembed import TextEmbedding  # imported lazily: tests must not need it
 
         self.name = model_name
-        self._model = TextEmbedding(model_name=model_name)
+        self.cache_dir = Path(cache_dir) if cache_dir else default_model_cache()
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self._model = TextEmbedding(model_name=model_name, cache_dir=str(self.cache_dir))
         self.dim = len(next(iter(self._model.embed(["dimension probe"]))))
 
     def embed(self, texts: Sequence[str]) -> np.ndarray:

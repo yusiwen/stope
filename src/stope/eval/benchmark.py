@@ -29,6 +29,7 @@ LIMITATIONS = {
     "cjk": "FTS5 unicode61 treats a CJK run as one token: no substring or word-level match",
     "incremental": "per-file granularity: one edited line re-chunks the whole file",
     "corpus": "single repository; multi-repo and cross-repo retrieval are M7",
+    "model_cache": "weights live in $XDG_CACHE_HOME/stope/models (~65 MB); fastembed's own default is TMPDIR, which is why the path is set explicitly",
     "cli_cold_start": "each one-shot CLI invocation pays the embedding model load (~285 ms); the query p95 here is the in-process pipeline, not what a shell user feels",
     "rg_baseline": "ripgrep is unranked and traverses in parallel, so its file order (and any rank derived from it) is not deterministic; found_rate is the stable number to quote",
 }
