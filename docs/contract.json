@@ -2,8 +2,8 @@
   "schema": 1,
   "tag": "charter/v1",
   "charter_version": "0.1",
-  "charter_sha256": "c2e67fec99b61ca2a17a5636dcffce3bd03eb9ff0ee586a75de867d03914e8d9",
-  "generated_at": "2026-11-29T14:17:32Z",
+  "charter_sha256": "95188a45755d92f527dc570f7510a2621856201a8bd94ae5ba9bec324028ab9e",
+  "generated_at": "2026-11-29T14:26:54Z",
   "milestones": [
     {
       "id": "M0",
@@ -29,9 +29,9 @@
     {
       "id": "M3",
       "deliverable": "Dense retrieval + fusion + `--explain`",
-      "assertion": "Fusion beats the best single signal by ≥ 5 points hit@5, with a weight curve",
+      "assertion": "Three composition properties (ADR-0010): dense beats BM25 by ≥ 10 points, fused ≥ best single signal, and the same holds on the untouched holdout; the weight curve is recorded",
       "chapters": "8–10",
-      "fallback": "< 5 points → inspect the golden set, not the model"
+      "fallback": "A composition property fails → the fusion is wrong; a delta fails → re-read ADR-0010 before re-thresholding"
     },
     {
       "id": "M4",
