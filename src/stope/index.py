@@ -22,6 +22,7 @@ import sqlite3
 import time
 from pathlib import Path
 
+from . import chunk_ast
 from .chunk import DEFAULT_MAX_CHARS, chunk_text
 from .models import SCHEMA_VERSION, IndexStats
 from .scan import DEFAULT_MAX_BYTES, scan_repo
@@ -33,11 +34,12 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 
 CREATE TABLE IF NOT EXISTS files (
-    id       INTEGER PRIMARY KEY,
-    path     TEXT    NOT NULL UNIQUE,
-    sha256   TEXT    NOT NULL,
-    size     INTEGER NOT NULL,
-    language TEXT    NOT NULL
+    id           INTEGER PRIMARY KEY,
+    path         TEXT    NOT NULL UNIQUE,
+    sha256       TEXT    NOT NULL,
+    size         INTEGER NOT NULL,
+    language     TEXT    NOT NULL,
+    parse_status TEXT    NOT NULL DEFAULT 'fallback'   -- parsed | degraded | fallback
 );
 
 CREATE TABLE IF NOT EXISTS chunks (
@@ -101,14 +103,24 @@ def _drop_file_chunks(conn: sqlite3.Connection, file_id: int) -> int:
     return n
 
 
-def _insert_chunks(conn: sqlite3.Connection, file_id: int, pieces: list[tuple[int, int, str, str]]) -> None:
-    for ord_, (start, end, body, digest) in enumerate(pieces):
+def _insert_chunks(conn: sqlite3.Connection, file_id: int, pieces: list[tuple[int, int, str, str, str | None, str]]) -> None:
+    for ord_, (start, end, body, digest, symbol, kind) in enumerate(pieces):
         cur = conn.execute(
             "INSERT INTO chunks(file_id, ord, start_line, end_line, text, sha256, symbol, symbol_kind)"
-            " VALUES (?, ?, ?, ?, ?, ?, NULL, 'module')",
-            (file_id, ord_, start, end, body, digest),
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (file_id, ord_, start, end, body, digest, symbol, kind),
         )
         conn.execute("INSERT INTO chunks_fts(rowid, text) VALUES (?, ?)", (cur.lastrowid, body))
+
+
+def _chunk_file(text: str, language: str, *, max_chars: int) -> tuple[list[tuple[int, int, str, str, str | None, str]], str]:
+    """Chunk one file: syntax-aware when a grammar exists, paragraph windows otherwise."""
+    if language in chunk_ast.GRAMMARS:
+        result = chunk_ast.chunk_source(text, language, max_chars=max_chars)
+        pieces = [(p.start_line, p.end_line, p.text, p.sha256, p.symbol, p.symbol_kind) for p in result.pieces]
+        return pieces, result.status
+    pieces = [(s, e, body, digest, None, "module") for s, e, body, digest in chunk_text(text, max_chars=max_chars)]
+    return pieces, "fallback"
 
 
 def index_repo(
@@ -152,7 +164,7 @@ def index_repo(
                 file_id = prev[0]
                 _drop_file_chunks(conn, file_id)
                 conn.execute(
-                    "UPDATE files SET sha256 = ?, size = ?, language = ? WHERE id = ?",
+                    "UPDATE files SET sha256 = ?, size = ?, language = ?, parse_status = 'fallback' WHERE id = ?",
                     (ref.sha256, ref.size, ref.language, file_id),
                 )
             else:
@@ -169,10 +181,24 @@ def index_repo(
                 stats.skipped += 1
                 continue
 
-            pieces = chunk_text(text, max_chars=max_chars)
+            pieces, status = _chunk_file(text, ref.language, max_chars=max_chars)
+            conn.execute("UPDATE files SET parse_status = ? WHERE id = ?", (status, file_id))
             _insert_chunks(conn, file_id, pieces)
             stats.indexed += 1
             stats.chunks += len(pieces)
+            if status == "parsed":
+                stats.files_parsed += 1
+            elif status == "degraded":
+                stats.files_degraded += 1
+            else:
+                stats.files_fallback += 1
+            for _, _, _, _, _symbol, kind in pieces:
+                if kind == "function":
+                    stats.chunks_function += 1
+                elif kind == "class":
+                    stats.chunks_class += 1
+                else:
+                    stats.chunks_module += 1
 
         for path, (file_id, _sha) in existing.items():
             if path not in seen:
@@ -210,6 +236,14 @@ def verify(conn: sqlite3.Connection) -> dict[str, object]:
     checks["missing_fts_rows"] = conn.execute(
         "SELECT COUNT(*) AS n FROM chunks c LEFT JOIN chunks_fts t ON t.rowid = c.id WHERE t.rowid IS NULL"
     ).fetchone()["n"]
+    checks["parse_status"] = {
+        row["parse_status"]: row["n"]
+        for row in conn.execute("SELECT parse_status, COUNT(*) AS n FROM files GROUP BY parse_status")
+    }
+    checks["chunks_by_kind"] = {
+        row["symbol_kind"]: row["n"]
+        for row in conn.execute("SELECT symbol_kind, COUNT(*) AS n FROM chunks GROUP BY symbol_kind")
+    }
     checks["duplicate_ord"] = conn.execute(
         "SELECT COUNT(*) AS n FROM (SELECT file_id, ord FROM chunks GROUP BY file_id, ord HAVING COUNT(*) > 1)"
     ).fetchone()["n"]

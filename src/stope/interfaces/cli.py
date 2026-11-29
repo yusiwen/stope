@@ -21,7 +21,7 @@ from typing import Any, Sequence
 from ..chunk import DEFAULT_MAX_CHARS
 from ..eval.benchmark import build as build_benchmark
 from ..eval.benchmark import write as write_benchmark
-from ..eval.coverage import coverage_report
+from ..eval.coverage import boundary_integrity, coverage_report
 from ..eval.golden import load_golden, rg_baseline, score
 from ..eval.incremental import equivalence
 from ..index import index_repo, connect, default_db_path, verify as verify_index
@@ -34,7 +34,10 @@ MILESTONE_GATES: dict[str, tuple[str, str]] = {
         "30 symbol-level queries scored over the public corpus, with a ripgrep baseline recorded",
         "rows>=30 and hit_at_5.bm25 present and hit_at_5.rg present",
     ),
-    "M2": ("every chunk boundary lands on a syntax node and coverage>=0.95", "coverage.files>=0.95"),
+    "M2": (
+        "every chunk boundary lands on a syntax node, the spans tile each parsed file without overlap or hole, and parse coverage >= 0.95",
+        "coverage.files>=0.95 and boundary_ok",
+    ),
 }
 
 
@@ -119,12 +122,13 @@ def cmd_stat(args: argparse.Namespace) -> int:
     conn = connect(db_path)
     try:
         report = coverage_report(conn, args.root)
+        boundaries = boundary_integrity(conn, args.root)
         checks = verify_index(conn)
         meta = {row["k"]: row["v"] for row in conn.execute("SELECT k, v FROM meta")}
     finally:
         conn.close()
 
-    payload = {"db": str(db_path), "meta": meta, "coverage": report, "verify": checks}
+    payload = {"db": str(db_path), "meta": meta, "coverage": report, "boundaries": boundaries, "verify": checks}
     if args.json:
         _emit(payload, True)
         return 0
@@ -137,6 +141,11 @@ def cmd_stat(args: argparse.Namespace) -> int:
         print(f"    {language:<16} files={slot['files']:<5} chunked={slot['chunked']:<5} chunks={slot['chunks']}")
     if report["skipped"]:
         print(f"  skipped: {report['skipped']}")
+    print(f"  boundaries: ok={boundaries['ok']}  overlaps={boundaries['overlap_count']} holes={boundaries['hole_count']}"
+          f"  (checked {boundaries['files_checked']} parsed files)")
+    if boundaries["holes"][:3]:
+        for hole in boundaries["holes"][:3]:
+            print(f"    hole: {hole}")
     print(f"  verify: ok={checks['ok']}  {checks}")
     return 0
 
@@ -205,6 +214,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
             return 2
         bm25 = score(conn, golden, k=args.k)
         coverage = coverage_report(conn, root)
+        boundaries = boundary_integrity(conn, root)
         latencies: list[float] = []
         for row in golden:
             for _ in range(args.reps):
@@ -214,13 +224,18 @@ def cmd_bench(args: argparse.Namespace) -> int:
     finally:
         conn.close()
 
+    kinds = checks.get("chunks_by_kind", {})
     metrics: dict[str, float | int] = {
         "hit_at_1.bm25": bm25["hit_at_1"],
         "hit_at_5.bm25": bm25["hit_at_5"],
         "mrr.bm25": bm25["mrr"],
         "rows": bm25["rows"],
         "chunks": sum(slot["chunks"] for slot in coverage["languages"].values()),
-        "coverage.files": coverage["chunked_ratio"],
+        "chunks_function": kinds.get("function", 0),
+        "chunks_class": kinds.get("class", 0),
+        "chunks_module": kinds.get("module", 0),
+        "coverage.files": coverage["coverage.files"],
+        "boundary_ok": 1 if boundaries["ok"] else 0,
         "p95_ms": round(_p95(latencies), 2),
         "p50_ms": round(statistics.median(latencies), 2) if latencies else 0.0,
     }
@@ -237,7 +252,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
     if args.milestone == "M1":
         passed = metrics["rows"] >= 30 and "hit_at_5.bm25" in metrics and "hit_at_5.rg" in metrics
     elif args.milestone == "M2":
-        passed = float(metrics["coverage.files"]) >= 0.95
+        passed = float(metrics["coverage.files"]) >= 0.95 and bool(metrics["boundary_ok"])
     else:
         passed = False
 
@@ -254,6 +269,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
         threshold=threshold,
         extras={
             "coverage": coverage,
+            "boundaries": boundaries,
             "golden_detail": bm25["detail"],
             "misses": bm25["misses"],
             "index_verify": {k: v for k, v in checks.items() if k != "ok"},
@@ -268,7 +284,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
     else:
         print(f"milestone {args.milestone}: pass={passed}  ({threshold})")
         for key, value in metrics.items():
-            print(f"  {key:<18} {value}")
+            print(f"  {key:<20} {value}")
     return 0 if passed else 1
 
 

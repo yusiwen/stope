@@ -12,8 +12,9 @@ from dataclasses import dataclass, field, asdict
 from typing import Any, Iterable
 
 #: Bumped whenever a field is renamed or its meaning changes. The CLI refuses to
-#: read an index whose schema_version it does not know.
-SCHEMA_VERSION = 1
+#: read an index whose schema_version it does not know. v2 added files.parse_status
+#: (parsed / degraded / fallback) and symbol attribution on every chunk.
+SCHEMA_VERSION = 2
 
 #: Languages we can chunk. ``other`` is scanned but degraded to line windows.
 LANGUAGES = {
@@ -134,6 +135,12 @@ class IndexStats:
     removed: int = 0
     chunks: int = 0
     reused_chunks: int = 0
+    files_parsed: int = 0
+    files_degraded: int = 0
+    files_fallback: int = 0
+    chunks_function: int = 0
+    chunks_class: int = 0
+    chunks_module: int = 0
     elapsed_ms: int = 0
     skip_reasons: dict[str, int] = field(default_factory=dict)
 
