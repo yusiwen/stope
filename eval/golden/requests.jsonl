@@ -1,0 +1,32 @@
+{"id": "q01", "query": "where does a session actually send a prepared request", "kind": "procedural", "path": "src/requests/sessions.py", "start_line": 752, "end_line": 760, "symbol": "Session.send"}
+{"id": "q02", "query": "how are session settings merged with per-request settings", "kind": "factual", "path": "src/requests/sessions.py", "start_line": 76, "end_line": 84, "symbol": "merge_setting"}
+{"id": "q03", "query": "how are hooks merged between the session and the request", "kind": "factual", "path": "src/requests/sessions.py", "start_line": 108, "end_line": 116, "symbol": "merge_hooks"}
+{"id": "q04", "query": "how does requests decide whether to strip the authorization header on a redirect", "kind": "factual", "path": "src/requests/sessions.py", "start_line": 154, "end_line": 162, "symbol": "SessionRedirectMixin.should_strip_auth"}
+{"id": "q05", "query": "how are redirects followed", "kind": "procedural", "path": "src/requests/sessions.py", "start_line": 186, "end_line": 194, "symbol": "SessionRedirectMixin.resolve_redirects"}
+{"id": "q06", "query": "how is the proxy configuration rebuilt for a redirected request", "kind": "factual", "path": "src/requests/sessions.py", "start_line": 334, "end_line": 342, "symbol": "SessionRedirectMixin.rebuild_proxies"}
+{"id": "q07", "query": "how does the session turn a request into a prepared request", "kind": "procedural", "path": "src/requests/sessions.py", "start_line": 511, "end_line": 519, "symbol": "Session.prepare_request"}
+{"id": "q08", "query": "how do environment variables affect request settings", "kind": "factual", "path": "src/requests/sessions.py", "start_line": 831, "end_line": 839, "symbol": "Session.merge_environment_settings"}
+{"id": "q09", "query": "how do i mount a custom adapter for a url prefix", "kind": "procedural", "path": "src/requests/sessions.py", "start_line": 888, "end_line": 896, "symbol": "Session.mount"}
+{"id": "q10", "query": "how is the connection pool manager initialized in the http adapter", "kind": "factual", "path": "src/requests/adapters.py", "start_line": 239, "end_line": 247, "symbol": "HTTPAdapter.init_poolmanager"}
+{"id": "q11", "query": "how is an ssl certificate verified", "kind": "factual", "path": "src/requests/adapters.py", "start_line": 307, "end_line": 315, "symbol": "HTTPAdapter.cert_verify"}
+{"id": "q12", "query": "how does the adapter get a proxy manager for a url", "kind": "factual", "path": "src/requests/adapters.py", "start_line": 269, "end_line": 277, "symbol": "HTTPAdapter.proxy_manager_for"}
+{"id": "q13", "query": "how is the response object built from the urllib3 response", "kind": "factual", "path": "src/requests/adapters.py", "start_line": 365, "end_line": 373, "symbol": "HTTPAdapter.build_response"}
+{"id": "q14", "query": "how is the final request url constructed", "kind": "factual", "path": "src/requests/adapters.py", "start_line": 565, "end_line": 573, "symbol": "HTTPAdapter.request_url"}
+{"id": "q15", "query": "how are proxy headers computed", "kind": "factual", "path": "src/requests/adapters.py", "start_line": 613, "end_line": 621, "symbol": "HTTPAdapter.proxy_headers"}
+{"id": "q16", "query": "how does the adapter send the request through urllib3", "kind": "procedural", "path": "src/requests/adapters.py", "start_line": 634, "end_line": 642, "symbol": "HTTPAdapter.send"}
+{"id": "q17", "query": "how is the path url built from a parsed url", "kind": "factual", "path": "src/requests/models.py", "start_line": 112, "end_line": 120, "symbol": "RequestEncodingMixin.path_url"}
+{"id": "q18", "query": "how are files encoded into a multipart form body", "kind": "factual", "path": "src/requests/models.py", "start_line": 183, "end_line": 191, "symbol": "RequestEncodingMixin._encode_files"}
+{"id": "q19", "query": "how is a hook registered for a request", "kind": "procedural", "path": "src/requests/models.py", "start_line": 257, "end_line": 265, "symbol": "RequestHooksMixin.register_hook"}
+{"id": "q20", "query": "how is the whole prepared request assembled", "kind": "procedural", "path": "src/requests/models.py", "start_line": 424, "end_line": 432, "symbol": "PreparedRequest.prepare"}
+{"id": "q21", "query": "how are parameters encoded into a query string", "kind": "factual", "path": "src/requests/models.py", "start_line": 134, "end_line": 134, "symbol": "RequestEncodingMixin._encode_params"}
+{"id": "q22", "query": "how does the response decode json content", "kind": "factual", "path": "src/requests/models.py", "start_line": 1091, "end_line": 1099, "symbol": "Response.json"}
+{"id": "q23", "query": "how does the response guess its encoding when the header is missing", "kind": "factual", "path": "src/requests/models.py", "start_line": 897, "end_line": 904, "symbol": "Response.apparent_encoding"}
+{"id": "q24", "query": "how is a status error raised for a bad response", "kind": "procedural", "path": "src/requests/models.py", "start_line": 1144, "end_line": 1152, "symbol": "Response.raise_for_status"}
+{"id": "q25", "query": "how are cookies copied from a response into the jar", "kind": "factual", "path": "src/requests/cookies.py", "start_line": 135, "end_line": 143, "symbol": "extract_cookies_to_jar"}
+{"id": "q26", "query": "how are two cookie jars merged", "kind": "factual", "path": "src/requests/cookies.py", "start_line": 604, "end_line": 612, "symbol": "merge_cookies"}
+{"id": "q27", "query": "how is http basic auth applied to a request", "kind": "factual", "path": "src/requests/auth.py", "start_line": 111, "end_line": 113, "symbol": "HTTPBasicAuth.__call__"}
+{"id": "q28", "query": "how is digest authentication implemented", "kind": "factual", "path": "src/requests/auth.py", "start_line": 321, "end_line": 329, "symbol": "HTTPDigestAuth.__call__"}
+{"id": "q29", "query": "how does the top level get helper work", "kind": "procedural", "path": "src/requests/api.py", "start_line": 74, "end_line": 82, "symbol": "get"}
+{"id": "q30", "query": "where is the default user agent assembled", "kind": "factual", "path": "src/requests/utils.py", "start_line": 951, "end_line": 959, "symbol": "default_headers"}
+{"id": "q31", "query": "how does the session pick the right adapter for a url", "kind": "factual", "path": "src/requests/sessions.py", "start_line": 870, "end_line": 878, "symbol": "Session.get_adapter"}
+{"id": "q32", "query": "how does the adapter obtain a connection for a tls request", "kind": "factual", "path": "src/requests/adapters.py", "start_line": 455, "end_line": 463, "symbol": "HTTPAdapter.get_connection_with_tls_context"}
