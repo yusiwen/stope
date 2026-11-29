@@ -237,7 +237,11 @@ def search(
     candidates = load_candidates(conn, hits[:stage_k])
     reranked = get_reranker(rerank).rerank(query, candidates)
     if rerank_floor:
-        reranked = apply_stage1_floor(reranked, [hit.chunk_id for hit in hits[:stage_k]], within=min(5, k))
+        # `within` is 5 even when the caller asked for fewer: the promise is about the first five positions
+        # of the ordering, not about the returned slice. Shrinking it to k made the floor keep stage-1's top
+        # three inside a three-slot window, which forces the reranker's improvements out of a k=3 request —
+        # observed as `find should_strip_auth -k 3` returning tests while `-k 10` returned the definition.
+        reranked = apply_stage1_floor(reranked, [hit.chunk_id for hit in hits[:stage_k]], within=5)
     return reranked[:k]
 
 

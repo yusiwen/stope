@@ -176,3 +176,30 @@ def test_choose_strength_keeps_the_hit5_plateau_then_maximises_mrr() -> None:
 def test_choose_strength_prefers_the_smaller_strength_on_a_tie() -> None:
     points = [(0.5, {"hit_at_5": 0.84, "mrr": 0.60}), (1.0, {"hit_at_5": 0.84, "mrr": 0.60})]
     assert choose_strength(points) == 0.5
+
+
+def test_floor_does_not_apply_to_the_returned_slice(db) -> None:
+    """`within` is a property of the ordering (5), not of how many results the caller asked for.
+
+    Regression: shrinking `within` to `k` let the floor keep stage-1's top three inside a three-slot
+    window, so `k=3` returned the tests the reranker had just demoted while `k=10` returned the definition.
+    """
+    wide = search(db, "should_strip_auth redirect", k=10, signal="fused", alpha=0.6, rerank="structural")
+    narrow = search(db, "should_strip_auth redirect", k=3, signal="fused", alpha=0.6, rerank="structural")
+    assert [h.chunk_id for h in narrow] == [h.chunk_id for h in wide[:3]]
+
+
+def test_floor_positions_are_about_a_five_deep_window() -> None:
+    """Three protected chunks consume three of the five slots — the rest keep their reranked order.
+
+    The promise is "stage 1's top three are somewhere in the top five", not "nothing moves". With three
+    protected chunks outside the window, the reranker keeps its best two and loses the third: that is the
+    price of a five-deep guarantee, and it is why `keep` is 3 and not 5.
+    """
+    stage1 = [10, 11, 12, 13, 14, 15]
+    reranked = _hits(20, 21, 22, 15, 14, 13, 12, 11, 10)
+    out = apply_stage1_floor(reranked, stage1)
+    assert {h.chunk_id for h in out[:5]} >= {10, 11, 12}, "all protected chunks land in the top five"
+    assert [h.chunk_id for h in out[:2]] == [20, 21], "the reranker keeps its best two"
+    non_protected = [h.chunk_id for h in out if h.chunk_id not in set(stage1[:3])]
+    assert non_protected == [20, 21, 22, 15, 14, 13], "non-protected chunks keep their relative order"
