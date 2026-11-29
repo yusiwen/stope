@@ -1,59 +1,88 @@
-"""Retrieval.
+"""Retrieval: three signals behind one entry point.
 
-M1 ships the lexical signal only — FTS5 BM25. That is not a placeholder: it is the
-baseline every later signal has to beat, and on code it is a strong baseline because
-identifier matching carries a lot of the signal that embeddings are asked to recover.
+| signal | what it is | cost |
+|---|---|---|
+| `bm25` | FTS5 lexical scoring | free, offline |
+| `dense` | cosine over chunk embeddings (path + symbol + body) | one embed call per query |
+| `fused` | weighted reciprocal rank fusion of the two | one embed call + both searches |
+
+Fusion is rank-based (RRF) rather than score-based on purpose: BM25 scores and cosine similarities have
+incompatible scales, and every attempt to normalise them introduces a parameter that has to be tuned per
+corpus. Ranks are comparable by construction.
 """
 
 from __future__ import annotations
 
 import re
 import sqlite3
-from typing import Any
+from typing import Any, Sequence
 
+import numpy as np
+
+from . import vectors
+from .embed import Embedder, get_embedder
 from .models import Hit
+
+SIGNALS = ("bm25", "dense", "fused")
+
+#: RRF damping constant. 60 is the value from the original TREC work and, usefully here, a value that
+#: makes "appears in both lists" count for more than the gap between rank 1 and rank 2.
+RRF_K = 60
 
 _TERM_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|\d{2,}|[\u4e00-\u9fff]+")
 
 
 def terms_of(query: str) -> list[str]:
-    """Tokenise a query the way the book describes: identifiers first, then CJK runs.
+    """Tokenise a query: identifiers stay whole, CJK runs stay whole (FTS5 splits neither).
 
-    FTS5's ``unicode61`` tokeniser treats a whole CJK run as one token, so a Chinese
-    query term is kept intact and will not match a substring — a limitation recorded in
-    every benchmark emitted from this engine (``limitations.cjk``).
+    FTS5's ``unicode61`` tokeniser treats a whole CJK run as one token, so a Chinese query term is kept
+    intact and will not match a substring — recorded in every benchmark as ``limitations.cjk``.
     """
     return [t for t in _TERM_RE.findall(query) if t]
 
 
 def build_match_query(query: str) -> str:
-    """Turn free text into a safe FTS5 expression: every term quoted, joined with OR.
+    """Free text -> safe FTS5 expression: every term quoted, joined with OR.
 
-    OR rather than AND on purpose: BM25 already rewards documents containing more terms,
-    while an AND drops every result that misses one word of a natural-language question.
+    OR rather than AND: BM25 already rewards chunks containing more terms, while an AND drops every
+    result missing one word of a natural-language question.
     """
     terms = terms_of(query)
-    if not terms:
-        return ""
-    return " OR ".join(f'"{t}"' for t in terms)
+    return " OR ".join(f'"{t}"' for t in terms) if terms else ""
 
 
-def search(
-    conn: sqlite3.Connection,
-    query: str,
-    *,
-    k: int = 10,
-    explain: bool = False,
-) -> list[Hit]:
-    """Return the top-``k`` chunks for ``query``, best first."""
+def _row_to_hit(row: Any, score: float, source: str, explain: dict[str, Any] | None = None) -> Hit:
+    return Hit(
+        path=row["path"],
+        start_line=row["start_line"],
+        end_line=row["end_line"],
+        score=round(float(score), 6),
+        chunk_id=row["chunk_id"],
+        symbol=row["symbol"],
+        source=source,
+        explain=explain or {},
+    )
+
+
+def _rows_for(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, Any]:
+    if not ids:
+        return {}
+    placeholders = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"SELECT c.id AS chunk_id, f.path AS path, c.start_line, c.end_line, c.symbol, c.ord"
+        f" FROM chunks c JOIN files f ON f.id = c.file_id WHERE c.id IN ({placeholders})",
+        tuple(ids),
+    ).fetchall()
+    return {row["chunk_id"]: row for row in rows}
+
+
+def search_bm25(conn: sqlite3.Connection, query: str, *, k: int = 10) -> list[Hit]:
     match = build_match_query(query)
     if not match:
         return []
-
     sql = (
-        "SELECT c.id AS chunk_id, f.path AS path, c.start_line, c.end_line,"
-        "       c.symbol AS symbol, c.symbol_kind AS symbol_kind, c.ord AS ord,"
-        "       c.text AS text, bm25(chunks_fts) AS raw"
+        "SELECT c.id AS chunk_id, f.path AS path, c.start_line, c.end_line, c.symbol,"
+        "       c.ord, c.text AS text, bm25(chunks_fts) AS raw"
         " FROM chunks_fts"
         " JOIN chunks c ON c.id = chunks_fts.rowid"
         " JOIN files  f ON f.id = c.file_id"
@@ -64,41 +93,119 @@ def search(
     try:
         rows = conn.execute(sql, (match, k)).fetchall()
     except sqlite3.OperationalError:
-        # Malformed FTS expression after sanitisation: return nothing rather than crash
-        # the caller. The eval harness records this as a zero, which is the honest score.
+        # a query that does not survive FTS5 parsing scores zero rather than crashing the caller
         return []
+    return [_row_to_hit(row, -row["raw"], "bm25") for row in rows]
 
-    q_terms = {t.lower() for t in terms_of(query)}
-    hits: list[Hit] = []
-    for rank, row in enumerate(rows, start=1):
-        detail: dict[str, Any] = {}
-        if explain:
-            text_lower = (row["text"] or "").lower()
-            matched = sorted(t for t in q_terms if t in text_lower)
-            detail = {
-                "rank": rank,
-                "bm25_raw": round(row["raw"], 6),
-                "matched_terms": matched,
-                "terms_in_query": len(q_terms),
-                "chunk_ord": row["ord"],
-                "score_margin": None,
-            }
-        hits.append(
+
+def search_dense(
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    k: int = 10,
+    embedder: Embedder | None = None,
+    matrix: np.ndarray | None = None,
+    ids: np.ndarray | None = None,
+) -> list[Hit]:
+    embedder = embedder or get_embedder()
+    query_vec = embedder.embed([query])[0]
+    hits = vectors.search_vectors(conn, query_vec, k=k, ids=ids, matrix=matrix)
+    rows = _rows_for(conn, [h.chunk_id for h in hits])
+    return [_row_to_hit(rows[h.chunk_id], h.score, "dense") for h in hits if h.chunk_id in rows]
+
+
+def fuse(
+    bm25_hits: list[Hit],
+    dense_hits: list[Hit],
+    *,
+    alpha: float = 0.5,
+    k: int = 10,
+    rrf_k: int = RRF_K,
+) -> list[Hit]:
+    """Weighted reciprocal rank fusion. ``alpha`` is the dense weight; BM25 gets ``1 - alpha``."""
+    if not 0.0 <= alpha <= 1.0:
+        raise ValueError("alpha must be within [0, 1]")
+
+    weights = {"bm25": 1.0 - alpha, "dense": alpha}
+    scores: dict[int, float] = {}
+    ranks: dict[int, dict[str, int]] = {}
+    meta: dict[int, Hit] = {}
+
+    for source, hits in (("bm25", bm25_hits), ("dense", dense_hits)):
+        for rank, hit in enumerate(hits, start=1):
+            scores[hit.chunk_id] = scores.get(hit.chunk_id, 0.0) + weights[source] / (rrf_k + rank)
+            ranks.setdefault(hit.chunk_id, {})[source] = rank
+            meta.setdefault(hit.chunk_id, hit)
+
+    ordered = sorted(scores.items(), key=lambda item: -item[1])[:k]
+    fused: list[Hit] = []
+    for chunk_id, score in ordered:
+        base = meta[chunk_id]
+        fused.append(
             Hit(
-                path=row["path"],
-                start_line=row["start_line"],
-                end_line=row["end_line"],
-                score=round(-row["raw"], 6),
-                chunk_id=row["chunk_id"],
-                symbol=row["symbol"],
-                source="bm25",
-                explain=detail,
+                path=base.path,
+                start_line=base.start_line,
+                end_line=base.end_line,
+                score=round(score, 8),
+                chunk_id=chunk_id,
+                symbol=base.symbol,
+                source="fused",
+                explain={
+                    "bm25_rank": ranks.get(chunk_id, {}).get("bm25"),
+                    "dense_rank": ranks.get(chunk_id, {}).get("dense"),
+                    "rrf": round(score, 8),
+                    "weight_bm25": round(weights["bm25"], 3),
+                    "weight_dense": round(weights["dense"], 3),
+                },
             )
         )
+    return fused
 
-    if explain and hits:
-        best = hits[0].score
-        for hit in hits:
-            if hit.explain:
-                hit.explain["score_margin"] = round(best - hit.score, 6)
+
+def search(
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    k: int = 10,
+    signal: str = "bm25",
+    alpha: float = 0.5,
+    explain: bool = False,
+    embedder: Embedder | None = None,
+    pool: int = 50,
+) -> list[Hit]:
+    """Retrieve top-``k`` chunks with the chosen signal."""
+    if signal not in SIGNALS:
+        raise ValueError(f"unknown signal {signal!r}; expected one of {SIGNALS}")
+
+    if signal == "bm25":
+        return _bm25_with_explain(conn, query, k=k) if explain else search_bm25(conn, query, k=k)
+    if signal == "dense":
+        return search_dense(conn, query, k=k, embedder=embedder)
+    return fuse(
+        search_bm25(conn, query, k=pool),
+        search_dense(conn, query, k=pool, embedder=embedder),
+        alpha=alpha,
+        k=k,
+    )
+
+
+def _bm25_with_explain(conn: sqlite3.Connection, query: str, *, k: int) -> list[Hit]:
+    """BM25 with per-hit reasons: which query terms matched, and how far behind the leader it sits."""
+    hits = search_bm25(conn, query, k=k)
+    if not hits:
+        return hits
+    q_terms = {t.lower() for t in terms_of(query)}
+    best = hits[0].score
+    for rank, hit in enumerate(hits, start=1):
+        row = conn.execute("SELECT text, ord FROM chunks WHERE id = ?", (hit.chunk_id,)).fetchone()
+        body = (row["text"] if row else "").lower()
+        hit.explain.update(
+            {
+                "rank": rank,
+                "matched_terms": sorted(t for t in q_terms if t in body),
+                "terms_in_query": len(q_terms),
+                "chunk_ord": row["ord"] if row else None,
+                "score_margin": round(best - hit.score, 6),
+            }
+        )
     return hits

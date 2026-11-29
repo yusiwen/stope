@@ -13,8 +13,9 @@ from typing import Any, Iterable
 
 #: Bumped whenever a field is renamed or its meaning changes. The CLI refuses to
 #: read an index whose schema_version it does not know. v2 added files.parse_status
-#: (parsed / degraded / fallback) and symbol attribution on every chunk.
-SCHEMA_VERSION = 2
+#: (parsed / degraded / fallback) and symbol attribution on every chunk; v3 added
+#: chunk_vectors for the dense signal.
+SCHEMA_VERSION = 3
 
 #: Languages we can chunk. ``other`` is scanned but degraded to line windows.
 LANGUAGES = {
@@ -141,6 +142,8 @@ class IndexStats:
     chunks_function: int = 0
     chunks_class: int = 0
     chunks_module: int = 0
+    chunks_embedded: int = 0
+    embed_model: str = ""
     elapsed_ms: int = 0
     skip_reasons: dict[str, int] = field(default_factory=dict)
 

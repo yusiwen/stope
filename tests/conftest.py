@@ -7,6 +7,21 @@ from pathlib import Path
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def hashing_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests must never download a model. The hashing backend exercises the same code path.
+
+    This is not a convenience: a test suite that needs network is not a gate, and the fusion code needs
+    to be tested on every commit.
+    """
+    monkeypatch.setenv("STOPE_EMBED_BACKEND", "hashing")
+    from stope import embed
+
+    embed._CACHE.clear()
+    yield
+    embed._CACHE.clear()
+
+
 @pytest.fixture()
 def corpus(tmp_path: Path) -> Path:
     root = tmp_path / "corpus"

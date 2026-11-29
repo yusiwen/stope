@@ -12,10 +12,11 @@ companion book, *Search over Source*.
 
 ## Status
 
-**M1 (baseline retrieval).** Working today:
+**M3 (fused retrieval).** Working today:
 
 - `stope index <repo>` — scan, filter (binaries, secrets, vendored trees), chunk, store in SQLite
-- `stope find "<query>"` — BM25 retrieval, `--explain` shows matched terms and score margin
+- `stope find "<query>"` — lexical, dense or fused retrieval (`--signal bm25|dense|fused`),
+  `--explain` shows the evidence behind each rank
 - `stope stat` — parse coverage per language plus integrity checks
 - `stope verify` — read-only integrity check (orphan chunks, FTS divergence, duplicate ordinals)
 - `stope eval --golden …` — symbol-level scoring (`hit@1`, `hit@5`, `MRR`) with an optional
@@ -23,8 +24,13 @@ companion book, *Search over Source*.
 - `stope bench --milestone …` — emits the benchmark JSON a milestone gate consumes
 - `stope incremental` — property test: incremental index must equal a full rebuild
 
-Not yet: tree-sitter chunking (M2), dense retrieval and fusion (M3), reranking (M5), MCP server (M6),
-a second language (M7).
+Also: `stope eval --curve` sweeps the fusion weight, `stope bench` emits the milestone benchmark, and
+`stope incremental` proves incremental indexing equals a full rebuild.
+
+Measured on `psf/requests` (32 symbol-level queries): BM25 hit@5 0.500, dense 0.812, fused 0.844
+(`α=0.6`) at p95 48 ms.
+
+Not yet: reranking (M5), MCP server (M6), a second language (M7).
 
 ## Install
 
@@ -69,9 +75,9 @@ $ stope find "send the prepared request" -k 3
 
 | Limitation | Lands at |
 |---|---|
-| Paragraph-window chunking: a function can be split across two chunks | M2 (tree-sitter) |
-| BM25 only — identifier matching, no semantic recall | M3 (dense + fusion) |
-| No reranking; ranking is whatever BM25 says | M5 |
+| No reranking; ranking is whatever BM25 + cosine agreement says | M5 |
+| Dense retrieval needs 45 s to index and ~40 ms per query | accepted at M3; measured in every benchmark |
+| No ANN index: exact cosine over the whole matrix | until a few hundred thousand chunks (M7) |
 | CJK text is one token per run (FTS5 `unicode61`): no word-level match | recorded in every benchmark, revisit at M3 |
 | Per-file incrementality: one edited line re-chunks the file | M4 (chunk-level lineage) |
 | Single repository | M7 |
@@ -82,11 +88,15 @@ $ stope find "send the prepared request" -k 3
 src/stope/
   models.py        Chunk / Symbol / Hit — the shared data model and JSON contract
   scan.py          which files are worth indexing, and why the rest are not
-  chunk.py         chunking (M1 baseline)
+  chunk_ast.py     tree-sitter chunking (Query API only; no Python node walks)
+  chunk.py         paragraph-window chunker, the fallback for prose
+  embed.py         embedding backends (fastembed; hashing for offline tests)
+  vectors.py       vector storage + exact cosine search
   index.py         SQLite schema, incremental update, integrity checks
-  search.py        BM25 retrieval
-  eval/            the three instruments: golden set, coverage, incremental equivalence
+  search.py        bm25 | dense | fused retrieval
+  eval/            golden set, coverage, boundary integrity, incremental equivalence
   interfaces/      cli (mcp and api arrive later)
+docs/adr/          architecture decision records
 ```
 
 ## License

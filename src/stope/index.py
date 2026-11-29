@@ -22,8 +22,9 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import chunk_ast
+from . import chunk_ast, vectors
 from .chunk import DEFAULT_MAX_CHARS, chunk_text
+from .embed import embedding_text, get_embedder
 from .models import SCHEMA_VERSION, IndexStats
 from .scan import DEFAULT_MAX_BYTES, scan_repo
 
@@ -88,6 +89,7 @@ def connect(db_path: str | os.PathLike[str]) -> sqlite3.Connection:
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(DDL)
+    vectors.init_schema(conn)
     conn.execute("INSERT OR IGNORE INTO meta(k, v) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
 
 
@@ -103,14 +105,21 @@ def _drop_file_chunks(conn: sqlite3.Connection, file_id: int) -> int:
     return n
 
 
-def _insert_chunks(conn: sqlite3.Connection, file_id: int, pieces: list[tuple[int, int, str, str, str | None, str]]) -> None:
+def _insert_chunks(
+    conn: sqlite3.Connection, file_id: int, pieces: list[tuple[int, int, str, str, str | None, str]]
+) -> list[tuple[int, str | None, str]]:
+    """Insert chunks and return ``(chunk_id, symbol, body)`` for the dense pass."""
+    inserted: list[tuple[int, str | None, str]] = []
     for ord_, (start, end, body, digest, symbol, kind) in enumerate(pieces):
         cur = conn.execute(
             "INSERT INTO chunks(file_id, ord, start_line, end_line, text, sha256, symbol, symbol_kind)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (file_id, ord_, start, end, body, digest, symbol, kind),
         )
-        conn.execute("INSERT INTO chunks_fts(rowid, text) VALUES (?, ?)", (cur.lastrowid, body))
+        chunk_id = int(cur.lastrowid or 0)
+        conn.execute("INSERT INTO chunks_fts(rowid, text) VALUES (?, ?)", (chunk_id, body))
+        inserted.append((chunk_id, symbol, body))
+    return inserted
 
 
 def _chunk_file(text: str, language: str, *, max_chars: int) -> tuple[list[tuple[int, int, str, str, str | None, str]], str]:
@@ -130,6 +139,9 @@ def index_repo(
     max_bytes: int = DEFAULT_MAX_BYTES,
     max_chars: int = DEFAULT_MAX_CHARS,
     force: bool = False,
+    dense: bool = True,
+    backend: str | None = None,
+    model: str | None = None,
 ) -> IndexStats:
     """Bring the index for ``root`` up to date. Idempotent; safe to interrupt."""
     started = time.monotonic()
@@ -143,6 +155,8 @@ def index_repo(
 
     init_schema(conn)
     conn.execute("BEGIN IMMEDIATE")
+    embedded = 0
+    pending: list[tuple[int, str, str | None, str]] = []
     try:
         existing = {
             row["path"]: (row["id"], row["sha256"])
@@ -183,7 +197,8 @@ def index_repo(
 
             pieces, status = _chunk_file(text, ref.language, max_chars=max_chars)
             conn.execute("UPDATE files SET parse_status = ? WHERE id = ?", (status, file_id))
-            _insert_chunks(conn, file_id, pieces)
+            inserted = _insert_chunks(conn, file_id, pieces)
+            pending.extend((chunk_id, ref.path, symbol, body) for chunk_id, symbol, body in inserted)
             stats.indexed += 1
             stats.chunks += len(pieces)
             if status == "parsed":
@@ -206,16 +221,32 @@ def index_repo(
                 conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
                 stats.removed += 1
 
+        if dense and pending:
+            embedder = get_embedder(backend, model)
+            stats.embed_model = embedder.name
+            batch = 64
+            for start_idx in range(0, len(pending), batch):
+                slice_ = pending[start_idx : start_idx + batch]
+                # path and symbol are part of the embedded text on purpose (see embed.embedding_text)
+                texts = [embedding_text(path, symbol, body) for _cid, path, symbol, body in slice_]
+                matrix = embedder.embed(texts)
+                vectors.store_vectors(conn, [(cid, matrix[i]) for i, (cid, _p, _s, _b) in enumerate(slice_)])
+                embedded += len(slice_)
+
         total_chunks = conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()["n"]
         _set_meta(conn, "root", str(root_path))
         _set_meta(conn, "indexed_at_ms", str(int(time.time() * 1000)))
         _set_meta(conn, "chunks", str(total_chunks))
         _set_meta(conn, "max_chars", str(max_chars))
+        if dense:
+            _set_meta(conn, "embed_model", stats.embed_model or get_embedder(backend, model).name)
+        _set_meta(conn, "vector_count", str(vectors.vector_count(conn)))
         conn.execute("COMMIT")
     except Exception:
         conn.execute("ROLLBACK")
         raise
 
+    stats.chunks_embedded = embedded
     stats.elapsed_ms = int((time.monotonic() - started) * 1000)
     return stats
 
@@ -247,12 +278,18 @@ def verify(conn: sqlite3.Connection) -> dict[str, object]:
     checks["duplicate_ord"] = conn.execute(
         "SELECT COUNT(*) AS n FROM (SELECT file_id, ord FROM chunks GROUP BY file_id, ord HAVING COUNT(*) > 1)"
     ).fetchone()["n"]
+    checks["vectors"] = vectors.vector_count(conn)
+    checks["vector_dim"] = vectors.dim_of(conn)
+    checks["missing_vectors"] = (
+        checks["chunks"] - checks["vectors"] if checks["vector_dim"] is not None else 0
+    )
     checks["ok"] = (
         checks["schema_ok"]
         and checks["fts_rows"] == checks["chunks"]
         and checks["orphan_chunks"] == 0
         and checks["missing_fts_rows"] == 0
         and checks["duplicate_ord"] == 0
+        and checks["missing_vectors"] == 0
     )
     return checks
 
