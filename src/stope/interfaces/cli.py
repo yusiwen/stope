@@ -32,6 +32,7 @@ from ..eval.golden import (
     weight_curve,
 )
 from ..eval.incremental import equivalence, reuse_bench
+from ..rerank import STRUCTURAL_WEIGHTS
 from ..index import index_repo, connect, default_db_path, verify as verify_index
 from ..scan import DEFAULT_MAX_BYTES
 from ..search import search
@@ -41,6 +42,10 @@ MILESTONE_GATES: dict[str, tuple[str, str]] = {
     "M1": (
         "30 symbol-level queries scored over the public corpus, with a ripgrep baseline recorded",
         "rows>=30 and hit_at_5.bm25 present and hit_at_5.rg present",
+    ),
+    "M5": (
+        "a second stage buys back the top slot: at least one shipped reranker raises MRR by >= five points over fusion without lowering hit@5, on the whole set and on the holdout, and both are reported with their latency",
+        "exists r in {structural, ce}: mrr_delta.r>=0.05 and hit_at_5_delta.r>=0 and mrr_holdout.r>=mrr_holdout.fused",
     ),
     "M4": (
         "a one-line edit inside a function re-embeds at most a tenth of that file's chunks, strictly fewer than file-granular re-indexing, and the resulting index (content and vectors) equals a full rebuild; measured on at least 100 chunks so the ratio has a denominator",
@@ -85,6 +90,16 @@ def _fmt_hits(hits: Sequence[Any]) -> str:
         symbol = f"  [{hit.symbol}]" if hit.symbol else ""
         lines.append(f"  {i:>2}. {hit.ref()}  score={hit.score:.4f}{symbol}")
         detail = hit.explain or {}
+        second = detail.get("rerank") or {}
+        if second.get("stage") in {"structural", "ce"}:
+            if second["stage"] == "ce":
+                lines.append(
+                    f"      rerank: ce score={second.get('score')} model={second.get('model')}"
+                    f" (stage1_rank={second.get('stage1_rank')})"
+                )
+            else:
+                contributions = ", ".join(f"{k}={v}" for k, v in second.get("contributions", {}).items())
+                lines.append(f"      rerank: structural score={second.get('score')} [{contributions}]")
         if "bm25_rank" in detail or "dense_rank" in detail:
             lines.append(
                 f"      fused: bm25_rank={detail.get('bm25_rank')} dense_rank={detail.get('dense_rank')}"
@@ -136,7 +151,16 @@ def cmd_find(args: argparse.Namespace) -> int:
     conn = connect(_db_for(args))
     try:
         started = time.perf_counter()
-        hits = search(conn, args.query, k=args.k, signal=args.signal, alpha=args.alpha, explain=args.explain)
+        hits = search(
+            conn,
+            args.query,
+            k=args.k,
+            signal=args.signal,
+            alpha=args.alpha,
+            explain=args.explain,
+            rerank=getattr(args, "rerank", None),
+            rerank_pool=getattr(args, "rerank_pool", None),
+        )
         elapsed_ms = (time.perf_counter() - started) * 1000
     finally:
         conn.close()
@@ -144,8 +168,10 @@ def cmd_find(args: argparse.Namespace) -> int:
     if args.json:
         _emit({"query": args.query, "elapsed_ms": round(elapsed_ms, 2), "hits": [h.to_json() for h in hits]}, True)
     else:
+        rerank = getattr(args, "rerank", "none")
         print(f"{len(hits)} hit(s) for {args.query!r} in {elapsed_ms:.1f} ms  [signal={args.signal}"
-              + (f" alpha={args.alpha}" if args.signal == "fused" else "") + "]")
+              + (f" alpha={args.alpha}" if args.signal == "fused" else "")
+              + (f" rerank={rerank}" if rerank and rerank != "none" else "") + "]")
         print(_fmt_hits(hits))
     return 0
 
@@ -318,10 +344,165 @@ def _bench_reuse(args: argparse.Namespace) -> int:
     return 0 if passed else 1
 
 
+def _bench_rerank(args: argparse.Namespace) -> int:
+    """M5: does a second stage buy back the top slot that fusion gave away?
+
+    Three conditions, same pool, same queries: stage 1 alone, stage 1 + structural features (free), and
+    stage 1 + a real cross-encoder (milliseconds per candidate). The milestone's claim is a disjunction
+    stated before the run: *a* second stage raises MRR by at least five points without lowering hit@5, on
+    the whole set and on the untouched holdout. Which of the two does it is an implementation detail that
+    the numbers decide, and both are reported either way.
+    """
+    root = args.root
+    golden = load_golden(args.golden)
+    db_path = _db_for(args)
+    conn = connect(db_path)
+    try:
+        checks = verify_index(conn)
+        if not checks["ok"]:
+            print(f"refusing to benchmark a broken index: {checks}", file=sys.stderr)
+            return 2
+
+        tune, holdout = holdout_split(golden)
+        curve = weight_curve(conn, tune, k=5)
+        alpha_best = best_alpha(curve)
+
+        # Record the inputs of the strength choice, not just its output: the plateau rule is the
+        # argument of ADR-0012, and an argument that cannot be re-read is a claim.
+        from .. import rerank as rerank_module
+
+        strength_curve: list[dict[str, float]] = []
+        saved_strength = rerank_module.STRUCTURAL_STRENGTH
+        try:
+            for strength in (0.0, 0.5, 1.0, 1.5, 2.0):
+                rerank_module.STRUCTURAL_STRENGTH = strength
+                point = score(conn, tune, k=args.k, signal="fused", alpha=alpha_best, rerank="structural",
+                              rerank_pool=args.rerank_pool)
+                strength_curve.append(
+                    {"strength": strength, "hit_at_5": float(point["hit_at_5"]), "mrr": float(point["mrr"])}
+                )
+        finally:
+            rerank_module.STRUCTURAL_STRENGTH = saved_strength
+
+        conditions: dict[str, dict[str, object]] = {}
+        latencies: dict[str, list[float]] = {}
+        plan: list[tuple[str, str | None, bool]] = [
+            ("fused", None, True),
+            ("fused+structural", "structural", True),
+            ("fused+structural_nofloor", "structural", False),
+        ]
+        if not args.no_ce:
+            plan.append(("fused+ce", "ce", True))
+
+        for label, rerank, floor in plan:
+            started_total = time.perf_counter()
+            result = score(conn, golden, k=args.k, signal="fused", alpha=alpha_best, rerank=rerank,
+                           rerank_pool=args.rerank_pool, rerank_floor=floor)
+            hold = score(conn, holdout, k=args.k, signal="fused", alpha=alpha_best, rerank=rerank,
+                         rerank_pool=args.rerank_pool, rerank_floor=floor)
+            samples: list[float] = []
+            for row in golden:
+                for _ in range(args.reps):
+                    started = time.perf_counter()
+                    search(conn, row["query"], k=args.k, signal="fused", alpha=alpha_best,
+                           rerank=rerank, rerank_pool=args.rerank_pool, rerank_floor=floor)
+                    samples.append((time.perf_counter() - started) * 1000)
+            latencies[label] = samples
+            conditions[label] = {
+                "result": result,
+                "holdout": hold,
+                "p95_ms": round(_p95(samples), 2),
+                "p50_ms": round(statistics.median(samples), 2),
+                "wall_s": round(time.perf_counter() - started_total, 1),
+            }
+    finally:
+        conn.close()
+
+    base = conditions["fused"]["result"]
+    metrics: dict[str, float | int | str] = {
+        "strength.chosen": saved_strength,
+        "strength_plateau": sum(1 for p in strength_curve if p["hit_at_5"] == max(q["hit_at_5"] for q in strength_curve)),
+        "rows": base["rows"],
+        "holdout_rows": conditions["fused"]["holdout"]["rows"],
+        "alpha.best": alpha_best,
+        "rerank_pool": args.rerank_pool,
+        "hit_at_5.fused": base["hit_at_5"],
+        "mrr.fused": base["mrr"],
+        "p95_ms.fused": conditions["fused"]["p95_ms"],
+    }
+    for point in strength_curve:
+        tag = str(point["strength"]).replace(".", "_")
+        metrics[f"tune_hit_at_5.{tag}"] = point["hit_at_5"]
+        metrics[f"tune_mrr.{tag}"] = point["mrr"]
+
+    for label, payload in conditions.items():
+        if label == "fused":
+            continue
+        stem = label.split("+", 1)[1]
+        metrics[f"hit_at_1.{stem}"] = payload["result"]["hit_at_1"]
+        metrics[f"hit_at_5.{stem}"] = payload["result"]["hit_at_5"]
+        metrics[f"mrr.{stem}"] = payload["result"]["mrr"]
+        metrics[f"mrr_delta.{stem}"] = round(float(payload["result"]["mrr"]) - float(base["mrr"]), 4)
+        metrics[f"hit_at_5_delta.{stem}"] = round(float(payload["result"]["hit_at_5"]) - float(base["hit_at_5"]), 4)
+        metrics[f"mrr_holdout.{stem}"] = payload["holdout"]["mrr"]
+        metrics[f"hit_at_5_holdout.{stem}"] = payload["holdout"]["hit_at_5"]
+        metrics[f"p95_ms.{stem}"] = payload["p95_ms"]
+
+    assertion, threshold = MILESTONE_GATES.get("M5", ("unspecified", "manual"))
+
+    def qualifies(stem: str) -> bool:
+        return (
+            float(metrics.get(f"mrr_delta.{stem}", -1.0)) >= 0.05
+            and float(metrics.get(f"hit_at_5_delta.{stem}", -1.0)) >= 0.0
+            and float(metrics.get(f"mrr_holdout.{stem}", 0.0)) >= float(conditions["fused"]["holdout"]["mrr"])
+        )
+
+    # `stem in metrics` was wrong here: metric keys are namespaced ("mrr_delta.structural"), so the
+    # membership test silently excluded every reranker and the gate reported "no winner" while the
+    # numbers in the same payload satisfied the bar.
+    winners = [
+        stem for stem in ("structural", "ce") if f"mrr_delta.{stem}" in metrics and qualifies(stem)
+    ]
+    passed = base["rows"] >= 30 and bool(winners)
+
+    payload = build_benchmark(
+        milestone="M5",
+        corpus={"name": args.corpus, "commit": args.corpus_commit, "files": checks["files"]},
+        metrics=metrics,
+        assertion=assertion,
+        passed=passed,
+        threshold=threshold,
+        extras={
+            "weights": dict(STRUCTURAL_WEIGHTS),
+            "conditions": {label: {"holdout": p["holdout"], "p50_ms": p["p50_ms"], "wall_s": p["wall_s"]}
+                           for label, p in conditions.items()},
+            "detail": {label: p["result"]["detail"] for label, p in conditions.items()},
+            "misses": {label: p["result"]["misses"] for label, p in conditions.items()},
+            "weight_curve": curve,
+            "strength_curve": strength_curve,
+            "winner": winners[0] if winners else None,
+            "index_verify": {k: v for k, v in checks.items() if k != "ok"},
+        },
+    )
+    if args.out:
+        path = write_benchmark(payload, args.out)
+        print(f"wrote {path}")
+    if args.json:
+        _emit(payload, True)
+    else:
+        print(f"milestone M5: pass={passed}  ({threshold})")
+        for key, value in metrics.items():
+            print(f"  {key:<24} {value}")
+        print(f"  winner: {winners[0] if winners else 'none'}")
+    return 0 if passed else 1
+
+
 def cmd_bench(args: argparse.Namespace) -> int:
     """Emit a benchmark for a milestone. Nothing here is typed by a human."""
     if args.milestone == "M4":
         return _bench_reuse(args)
+    if args.milestone == "M5":
+        return _bench_rerank(args)
     root = args.root
     golden = load_golden(args.golden)
     db_path = _db_for(args)
@@ -532,6 +713,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--signal", choices=["bm25", "dense", "fused"], default="bm25")
     p.add_argument("--alpha", type=float, default=0.5, help="dense weight for --signal fused")
     p.add_argument("--explain", action="store_true")
+    p.add_argument("--rerank", choices=["none", "structural", "ce"], default="none")
+    p.add_argument("--rerank-pool", type=int, help="how many stage-1 candidates the reranker sees (default: 50)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_find)
 
@@ -572,6 +755,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--rg", action="store_true")
     p.add_argument("--embed-backend", choices=["fastembed", "hashing"], help="M4: embedding backend for the sandbox")
     p.add_argument("--embed-model")
+    p.add_argument("--rerank-pool", type=int, default=50, help="M5: stage-1 candidates the reranker sees")
+    p.add_argument("--no-ce", action="store_true", help="M5: skip the cross-encoder (no model download)")
     p.add_argument("--edits", type=int, default=30, help="M4: how many one-line edits to measure")
     p.add_argument("--sample-files", type=int, default=30, help="M4: corpus files to copy into the sandbox")
     p.add_argument("--seed", type=int, default=0, help="M4: mutation seed")

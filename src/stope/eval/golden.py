@@ -51,16 +51,29 @@ def score(
     signal: str | None = None,
     alpha: float = 0.5,
     embedder: Any = None,
+    rerank: str | None = None,
+    rerank_pool: int | None = None,
+    rerank_floor: bool = True,
 ) -> dict[str, Any]:
     """Score every row; return per-row detail plus the aggregate numbers.
 
     ``signal`` defaults to ``source`` so an older caller keeps working; ``alpha`` only matters when the
-    signal is ``fused``.
+    signal is ``fused``; ``rerank`` names a second stage (``none``/``structural``/``ce``).
     """
     signal = signal or source
     results: list[dict[str, Any]] = []
     for row in golden:
-        hits = search(conn, row["query"], k=k, signal=signal, alpha=alpha, embedder=embedder)
+        hits = search(
+            conn,
+            row["query"],
+            k=k,
+            signal=signal,
+            alpha=alpha,
+            embedder=embedder,
+            rerank=rerank,
+            rerank_pool=rerank_pool,
+            rerank_floor=rerank_floor,
+        )
         rank = _rank_of(hits, row["path"], int(row["start_line"]), int(row["end_line"]))
         results.append(
             {
@@ -75,7 +88,7 @@ def score(
 
     ranks = [r["rank"] for r in results if r["rank"] is not None]
     return {
-        "source": signal,
+        "source": f"{signal}+{rerank}" if rerank and rerank != "none" else signal,
         "rows": len(results),
         "k": k,
         "hit_at_1": round(hit_at_k(results, 1), 4),

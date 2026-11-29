@@ -6,6 +6,8 @@
 | `dense` | cosine over chunk embeddings (path + symbol + body) | one embed call per query |
 | `fused` | weighted reciprocal rank fusion of the two | one embed call + both searches |
 
+A second stage (`rerank=`) can reorder the top of any of those lists; see `stope.rerank`.
+
 Fusion is rank-based (RRF) rather than score-based on purpose: BM25 scores and cosine similarities have
 incompatible scales, and every attempt to normalise them introduces a parameter that has to be tuned per
 corpus. Ranks are comparable by construction.
@@ -22,6 +24,7 @@ import numpy as np
 from . import vectors
 from .embed import Embedder, get_embedder
 from .models import Hit
+from .rerank import Candidate, apply_stage1_floor, get_reranker
 
 SIGNALS = ("bm25", "dense", "fused")
 
@@ -162,6 +165,28 @@ def fuse(
     return fused
 
 
+def load_candidates(conn: sqlite3.Connection, hits: Sequence[Hit]) -> list[Candidate]:
+    """Fetch the text and metadata a reranker needs for stage-1 hits, preserving stage-1 order."""
+    if not hits:
+        return []
+    placeholders = ", ".join("?" for _ in hits)
+    rows = conn.execute(
+        f"SELECT c.id AS chunk_id, c.text, c.symbol_kind, f.language"
+        f" FROM chunks c JOIN files f ON f.id = c.file_id WHERE c.id IN ({placeholders})",
+        tuple(hit.chunk_id for hit in hits),
+    ).fetchall()
+    by_id = {row["chunk_id"]: row for row in rows}
+    candidates: list[Candidate] = []
+    for hit in hits:
+        row = by_id.get(hit.chunk_id)
+        if row is None:  # the index changed under us; the hit cannot be reranked
+            continue
+        candidates.append(
+            Candidate(hit=hit, text=row["text"], language=row["language"], symbol_kind=row["symbol_kind"])
+        )
+    return candidates
+
+
 def search(
     conn: sqlite3.Connection,
     query: str,
@@ -172,21 +197,48 @@ def search(
     explain: bool = False,
     embedder: Embedder | None = None,
     pool: int = 50,
+    rerank: str | None = None,
+    rerank_pool: int | None = None,
+    rerank_floor: bool = True,
 ) -> list[Hit]:
-    """Retrieve top-``k`` chunks with the chosen signal."""
+    """Retrieve top-``k`` chunks with the chosen signal, optionally reranked by a second stage.
+
+    Two stages, two jobs: ``signal`` decides what is *reachable* (recall), ``rerank`` decides what comes
+    *first* (precision at rank 1). The reranker only sees ``rerank_pool`` candidates (default ``pool``), so
+    it can promote something the first stage ranked tenth but never invent a chunk the first stage missed —
+    which is why the M5 gate checks both MRR and hit@5, and why the pool size is a first-class setting:
+    it is the ceiling on what reranking can fix.
+    """
     if signal not in SIGNALS:
         raise ValueError(f"unknown signal {signal!r}; expected one of {SIGNALS}")
 
+    reranking = bool(rerank) and rerank != "none"
+    if not reranking:
+        stage_k = k
+    elif rerank_pool is not None:
+        stage_k = max(1, rerank_pool)
+    else:
+        stage_k = max(k, pool)
+
     if signal == "bm25":
-        return _bm25_with_explain(conn, query, k=k) if explain else search_bm25(conn, query, k=k)
-    if signal == "dense":
-        return search_dense(conn, query, k=k, embedder=embedder)
-    return fuse(
-        search_bm25(conn, query, k=pool),
-        search_dense(conn, query, k=pool, embedder=embedder),
-        alpha=alpha,
-        k=k,
-    )
+        hits = _bm25_with_explain(conn, query, k=stage_k) if explain else search_bm25(conn, query, k=stage_k)
+    elif signal == "dense":
+        hits = search_dense(conn, query, k=stage_k, embedder=embedder)
+    else:
+        hits = fuse(
+            search_bm25(conn, query, k=pool),
+            search_dense(conn, query, k=pool, embedder=embedder),
+            alpha=alpha,
+            k=max(pool, stage_k),
+        )
+
+    if not reranking:
+        return hits[:k]
+    candidates = load_candidates(conn, hits[:stage_k])
+    reranked = get_reranker(rerank).rerank(query, candidates)
+    if rerank_floor:
+        reranked = apply_stage1_floor(reranked, [hit.chunk_id for hit in hits[:stage_k]], within=min(5, k))
+    return reranked[:k]
 
 
 def _bm25_with_explain(conn: sqlite3.Connection, query: str, *, k: int) -> list[Hit]:
