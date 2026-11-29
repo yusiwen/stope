@@ -2,8 +2,8 @@
   "schema": 1,
   "tag": "charter/v1",
   "charter_version": "0.1",
-  "charter_sha256": "8be6b7123dc659f08848509f53ad2f1ee6999803978e7984ec57d8a53a7547e6",
-  "generated_at": "2026-11-29T15:22:06Z",
+  "charter_sha256": "36bfc84bdbf61b1d9ff1b91e734afac1c4790e94af514684448bc037f7e49345",
+  "generated_at": "2026-11-29T15:56:55Z",
   "milestones": [
     {
       "id": "M0",
@@ -42,30 +42,30 @@
     },
     {
       "id": "M5",
-      "deliverable": "Context expansion + optional rerank",
-      "assertion": "Rerank gain/latency curve; documented default",
-      "chapters": "14–15",
+      "deliverable": "Reranking (structural features + optional cross-encoder)",
+      "assertion": "MRR rises by ≥5 points over fusion, hit@5 does not fall, same on the holdout (ADR-0012); the cross-encoder is measured and rejected on evidence",
+      "chapters": "14–16",
       "fallback": "No gain → the chapter becomes \"why I shipped without a reranker\""
     },
     {
       "id": "M6",
       "deliverable": "MCP server + a real agent workflow",
-      "assertion": "An agent uses it to locate, edit and pass tests on a real change",
-      "chapters": "16–18",
+      "assertion": "A client locates, edits and passes tests over a real MCP round trip; resident p95 halves against one-shot CLI (ADR-0013); the model-driven policy is recorded as pending when no endpoint exists",
+      "chapters": "17–19",
       "fallback": "Agent friction means the interface is wrong"
     },
     {
       "id": "M7",
       "deliverable": "Second language + multi-repo + performance",
       "assertion": "Every SLO row in §4 green",
-      "chapters": "19–21",
+      "chapters": "20–22",
       "fallback": "Drop a row (multi-repo first) rather than miss the date"
     },
     {
       "id": "M8",
-      "deliverable": "v1.0: packaging, docs, `cairn doctor`",
+      "deliverable": "v1.0: packaging, docs, `stope doctor`",
       "assertion": "A stranger installs and indexes in under ten minutes",
-      "chapters": "22–24",
+      "chapters": "23–25",
       "fallback": "—"
     }
   ],
