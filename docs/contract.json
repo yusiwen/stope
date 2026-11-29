@@ -2,8 +2,8 @@
   "schema": 1,
   "tag": "charter/v1",
   "charter_version": "0.1",
-  "charter_sha256": "fe81764db6518f459d7180db09ee7a489c938cfcbf2eb3c780999c97766da93f",
-  "generated_at": "2026-11-29T14:12:15Z",
+  "charter_sha256": "bc25806235a4b9474bd4583727493c6e222f7430742570c86b3a64423c60b1ca",
+  "generated_at": "2026-11-29T14:12:53Z",
   "milestones": [
     {
       "id": "M0",
