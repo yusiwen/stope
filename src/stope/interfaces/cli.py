@@ -43,8 +43,8 @@ MILESTONE_GATES: dict[str, tuple[str, str]] = {
         "rows>=30 and hit_at_5.bm25 present and hit_at_5.rg present",
     ),
     "M4": (
-        "a one-line edit inside a function re-embeds at most a tenth of that file's chunks, strictly fewer than file-granular re-indexing, and the resulting index (content and vectors) equals a full rebuild",
-        "reembed_ratio.chunk<=0.10 and chunk<file and content_equal and vectors_equal and integrity_ok",
+        "a one-line edit inside a function re-embeds at most a tenth of that file's chunks, strictly fewer than file-granular re-indexing, and the resulting index (content and vectors) equals a full rebuild; measured on at least 100 chunks so the ratio has a denominator",
+        "chunks_in_touched>=100 and reembed_ratio.chunk<=0.10 and chunk<file and content_equal and vectors_equal and integrity_ok",
     ),
     "M3": (
         "the semantic signal closes the vocabulary gap (dense beats BM25 by >=10 hit@5 points), and fusion regresses neither signal on the full set nor on the untouched holdout; the dense weight is chosen on a tune split, and the union loss is reported as a diagnostic rather than gated",
@@ -284,8 +284,13 @@ def _bench_reuse(args: argparse.Namespace) -> int:
         metrics["embed_backend"] = args.embed_backend
 
     assertion, threshold = MILESTONE_GATES.get("M4", ("unspecified", "manual"))
+    # The floor is not decoration. A first draft of this harness sampled the sandbox by path order, which
+    # for a repository whose `.github/` sorts first produced a sandbox of files the scanner excludes — so
+    # the edits touched nothing, every count was zero, and the ratio came out at 0.0085 and "passed". A
+    # ratio needs a denominator that is known to be non-empty.
     passed = (
-        float(metrics["reembed_ratio.chunk"]) <= 0.10
+        int(metrics["chunks_in_touched.chunk"]) >= 100
+        and float(metrics["reembed_ratio.chunk"]) <= 0.10
         and float(metrics["reembed_ratio.chunk"]) < float(metrics["reembed_ratio.file"])
         and bool(metrics["content_equal"])
         and bool(metrics["vectors_equal"])
