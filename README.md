@@ -31,10 +31,12 @@ Also: `stope find ... --rerank structural|ce` reorders the top of the list with 
 Measured on `psf/requests` (32 symbol-level queries): BM25 hit@5 0.500, dense 0.812, fused 0.844
 (`α=0.6`) at p95 48 ms in-process.
 
-Second stage (`--rerank structural`): MRR 0.531 -> 0.588 and hit@5 unchanged at 0.844, for ~0 ms of
-extra latency. The stage-1 floor — the top three of the first stage keep a slot in the top five — is what
-makes hit@5 exactly unchanged rather than one query worse. A cross-encoder (`--rerank ce`) was measured
-too: hit@5 0.719 at 1153 ms per query, i.e. worse on both axes; see `docs/adr/0012`.
+Second stage (`--rerank structural`): hit@5 0.844 -> 0.938 and MRR 0.531 -> 0.740, for no extra latency
+(30 ms/query against 34). Six features with a fixed prior and one measured strength; `--explain` prints
+each feature's contribution. The stage-1 floor keeps the first stage's top three inside the top five and
+is worth one question of hit@5 at that strength. A cross-encoder (`--rerank ce`) was measured too: hit@5
+0.688 at 1172 ms per query — worse on both axes, because ms-marco is trained on web passages. See
+`docs/adr/0012`.
 
 Incremental cost of a one-line edit: **25 of 409 chunks re-embedded** (ratio 0.0611) at 62.6 ms mean,
 against 1.0 and 525.7 ms when file granularity is forced with `--reuse file`. A pure line shift embeds

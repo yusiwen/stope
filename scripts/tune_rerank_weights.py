@@ -29,7 +29,7 @@ from stope.rerank import choose_strength  # noqa: E402
 from stope.eval.golden import holdout_split, load_golden, score  # noqa: E402
 from stope.index import connect  # noqa: E402
 
-GRID = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+GRID = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0)
 
 
 def _score_at(conn, rows, strength: float, alpha: float) -> dict[str, float]:

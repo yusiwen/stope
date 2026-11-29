@@ -31,6 +31,12 @@ DEFAULT_CE_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 #: Domain words that say nothing about *where* code lives. A query containing them is prose, and a doc
 #: chunk is a perfectly good answer for it — so the doc penalty must not fire.
 _CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z][a-z0-9]*")
+#: Test code answers "how is it used", not "where is it defined". A query that names a symbol is asking
+#: for the definition, so a test path is a strong negative — and without this feature the reranker cannot
+#: tell a test called `test_should_strip_auth` from the function it tests: both match the name equally.
+_TEST_PATH = re.compile(
+    r"(^|/)(tests?|testing|specs?)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/)conftest\.py$"
+)
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 DOC_LANGUAGES = frozenset({"markdown", "text", "restructuredtext", "rst"})
@@ -45,6 +51,7 @@ STRUCTURAL_PRIOR: dict[str, float] = {
     "symbol": 1.0,
     "definition": 0.25,
     "path": 0.2,
+    "test_path": -0.6,
     "doc": -0.3,
     "length": -0.1,
 }
@@ -52,7 +59,7 @@ STRUCTURAL_PRIOR: dict[str, float] = {
 #: Multiplier on the bonus. ``stage`` (the reciprocal-rank term) is fixed at 1.0 so the reranker can never
 #: degenerate into "ignore the first stage and sort by name" — which is what an untuned coordinate ascent
 #: does the moment hit@5 is coarse enough to hide the damage.
-STRUCTURAL_STRENGTH = 1.0
+STRUCTURAL_STRENGTH = 2.0
 
 #: Effective weights, kept for reporting and for callers that want to override the whole thing.
 STRUCTURAL_WEIGHTS: dict[str, float] = {"stage": 1.0, **STRUCTURAL_PRIOR}
@@ -147,6 +154,7 @@ class StructuralReranker:
             "symbol": symbol_hit,
             "path": path_hit,
             "definition": 1.0 if candidate.symbol_kind in {"function", "class"} else 0.0,
+            "test_path": 1.0 if _TEST_PATH.search(candidate.hit.path) else 0.0,
             "doc": is_doc,
             "length": min(len(candidate.text) / 1200.0, 1.0),
         }

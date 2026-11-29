@@ -331,6 +331,7 @@ def _bench_reuse(args: argparse.Namespace) -> int:
         passed=passed,
         threshold=threshold,
         extras={"reuse": report},
+        supersedes=args.supersedes,
     )
     if args.out:
         path = write_benchmark(payload, args.out)
@@ -374,7 +375,7 @@ def _bench_rerank(args: argparse.Namespace) -> int:
         strength_curve: list[dict[str, float]] = []
         saved_strength = rerank_module.STRUCTURAL_STRENGTH
         try:
-            for strength in (0.0, 0.5, 1.0, 1.5, 2.0):
+            for strength in (0.0, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0):
                 rerank_module.STRUCTURAL_STRENGTH = strength
                 point = score(conn, tune, k=args.k, signal="fused", alpha=alpha_best, rerank="structural",
                               rerank_pool=args.rerank_pool)
@@ -483,6 +484,7 @@ def _bench_rerank(args: argparse.Namespace) -> int:
             "winner": winners[0] if winners else None,
             "index_verify": {k: v for k, v in checks.items() if k != "ok"},
         },
+        supersedes=args.supersedes,
     )
     if args.out:
         path = write_benchmark(payload, args.out)
@@ -761,6 +763,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample-files", type=int, default=30, help="M4: corpus files to copy into the sandbox")
     p.add_argument("--seed", type=int, default=0, help="M4: mutation seed")
     p.add_argument("--out")
+    p.add_argument(
+        "--supersedes",
+        help="path of the benchmark this one replaces (benchmarks are immutable; this records the lineage)",
+    )
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_bench)
 

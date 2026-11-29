@@ -66,6 +66,7 @@ def build(
     passed: bool,
     threshold: str = "exists",
     extras: dict[str, Any] | None = None,
+    supersedes: str | None = None,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "schema": 1,
@@ -78,7 +79,7 @@ def build(
         "gate": {"assertion": assertion, "threshold": threshold, "pass": bool(passed)},
         "limitations": LIMITATIONS,
         "index_schema_version": SCHEMA_VERSION,
-        "supersedes": None,
+        "supersedes": supersedes,
     }
     if extras:
         payload["extras"] = extras

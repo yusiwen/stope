@@ -67,6 +67,34 @@ strength 0.5 → hit@5 0.8125). The trade lives on a line, so it was converted i
 - `--rerank ce` remains available for anyone with a code-domain cross-encoder to re-measure. The gate does
   not depend on it.
 
+## Revision r2 — the missing feature (`test_path`)
+
+The first shipped version had five features and passed the bar at MRR 0.5876. A demo query then exposed a
+gap the aggregate metrics could not see: `should_strip_auth` returned three *tests* of that function before
+the definition, with or without reranking. `symbol` cannot distinguish them — `TestRequests.test_should_
+strip_auth_host_change` contains every token of the query, exactly like `SessionRedirectMixin.
+should_strip_auth`.
+
+A sixth feature `test_path` (path matches tests/, test_*.py, *_test.py, conftest.py) with prior weight
+−0.6, and the same plateau rule, lands on λ = 2.0 (the plateau's edge; at 3.0 tune MRR still rises while
+hit@5 falls). Measured against the r1 benchmark — which stays in the repository, marked as superseded:
+
+| condition | hit@1 | hit@5 | MRR | holdout hit@5 | holdout MRR |
+|---|---:|---:|---:|---:|---:|
+| fusion | 0.4375 | 0.8438 | 0.5307 | 0.8571 | 0.5119 |
+| r1 structural (5 features) | 0.4062 | 0.8438 | 0.5876 | 0.8571 | 0.5381 |
+| **r2 structural (6 features)** | **0.5938** | **0.9375** | **0.7398** | **1.0** | **0.7619** |
+| r2 with the floor switched off | 0.5938 | 0.9062 | 0.7384 | 1.0 | 0.7619 |
+
+Two consequences for the decisions above:
+
+* the floor is no longer decoration. At λ = 2.0 it buys one question of hit@5 (0.9375 against 0.9062) for
+  0.0014 of MRR, which turns the earlier "insurance" framing into a measured trade — the section above is
+  left as written because the reasoning that produced the constraint was still correct, and the revision
+  shows what changed when the measurement did.
+* the prior now assumes **definition-seeking queries**. A "where is this tested" query wants the opposite;
+  the answer is a query-type switch, not another weight.
+
 ## Revisit when
 
 - a code-domain cross-encoder becomes available (a query↔function training set is the blocker, not the
