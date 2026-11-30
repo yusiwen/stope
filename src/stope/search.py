@@ -134,6 +134,7 @@ def search_dense(
     matrix: np.ndarray | None = None,
     ids: np.ndarray | None = None,
     repos: Sequence[str] | None = None,
+    ann: object | None = None,
 ) -> list[Hit]:
     # Nothing embedded yet: the dense list is empty by definition, so returning it before loading the
     # embedder is not an optimisation of the *answer*, it is the same answer without a 600 ms model load.
@@ -146,7 +147,7 @@ def search_dense(
     # Over-fetch when a repo filter is applied: the exact sweep has no reason to know about repos, so the
     # filter is applied after the ids are resolved and the pool has to be larger to stay full.
     fetch = k * 4 if repos else k
-    hits = vectors.search_vectors(conn, query_vec, k=fetch, ids=ids, matrix=matrix)
+    hits = vectors.search_vectors(conn, query_vec, k=fetch, ids=ids, matrix=matrix, ann=ann)
     rows = _rows_for(conn, [h.chunk_id for h in hits])
     wanted = set(repos or ())
     out: list[Hit] = []
@@ -248,6 +249,7 @@ def search(
     rerank_pool: int | None = None,
     rerank_floor: bool = True,
     repos: Sequence[str] | None = None,
+    ann: object | None = None,
 ) -> list[Hit]:
     """Retrieve top-``k`` chunks with the chosen signal, optionally reranked by a second stage.
 
@@ -275,11 +277,11 @@ def search(
             else search_bm25(conn, query, k=stage_k, repos=repos)
         )
     elif signal == "dense":
-        hits = search_dense(conn, query, k=stage_k, embedder=embedder, repos=repos)
+        hits = search_dense(conn, query, k=stage_k, embedder=embedder, repos=repos, ann=ann)
     else:
         hits = fuse(
             search_bm25(conn, query, k=pool, repos=repos),
-            search_dense(conn, query, k=pool, embedder=embedder, repos=repos),
+            search_dense(conn, query, k=pool, embedder=embedder, repos=repos, ann=ann),
             alpha=alpha,
             k=max(pool, stage_k),
         )

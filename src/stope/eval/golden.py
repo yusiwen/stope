@@ -55,6 +55,7 @@ def score(
     rerank_pool: int | None = None,
     rerank_floor: bool = True,
     repos: list[str] | None = None,
+    ann: object | None = None,
 ) -> dict[str, Any]:
     """Score every row; return per-row detail plus the aggregate numbers.
 
@@ -75,6 +76,7 @@ def score(
             rerank_pool=rerank_pool,
             rerank_floor=rerank_floor,
             repos=repos,
+            ann=ann,
         )
         rank = _rank_of(hits, row["path"], int(row["start_line"]), int(row["end_line"]))
         results.append(

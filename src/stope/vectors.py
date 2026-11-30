@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -67,8 +68,15 @@ def search_vectors(
     k: int = 10,
     ids: np.ndarray | None = None,
     matrix: np.ndarray | None = None,
+    ann: Any = None,
 ) -> list[VectorHit]:
-    """Exact top-k by cosine similarity. Callers may pass a pre-loaded matrix to batch queries."""
+    """Top-k by cosine similarity — exact by default, approximate when an index is passed.
+
+    ``ann`` is deliberately a parameter and not a global setting: an approximate result must be something a
+    caller asked for, because it is a different answer. See ``stope.ann``.
+    """
+    if ann is not None:
+        return [VectorHit(hit.chunk_id, hit.score) for hit in ann.search(query_vec, k)]
     if ids is None or matrix is None:
         ids, matrix = load_matrix(conn)
     if ids.size == 0 or matrix.size == 0:

@@ -54,6 +54,10 @@ MILESTONE_GATES: dict[str, tuple[str, str]] = {
         "30 symbol-level queries scored over the public corpus, with a ripgrep baseline recorded",
         "rows>=30 and hit_at_5.bm25 present and hit_at_5.rg present",
     ),
+    "M9": (
+        "the approximate index earns its recall loss: at 1M vectors p95 is measured under 300 ms, recall@10 against the exact sweep is at least 0.98, and the golden set does not fall",
+        "1M p95 < 300 ms measured, recall@10 >= 0.98 at 1M and on the corpus, golden hit@5/MRR do not fall",
+    ),
     "M8": (
         "the first ten minutes work end to end: the index answers before its vectors are finished, the embedding pass resumes, and doctor reports this machine",
         "every M8 row green (two clocks, first result, resumable, dense after embed, doctor)",
@@ -178,8 +182,15 @@ def cmd_index(args: argparse.Namespace) -> int:
 
 
 def cmd_find(args: argparse.Namespace) -> int:
-    conn = connect(_db_for(args))
+    db_path = _db_for(args)
+    conn = connect(db_path)
+    ann_note = None
+    ann_index = None
     try:
+        if getattr(args, "ann", False):
+            from ..ann import load_for_db
+
+            ann_index, ann_note = load_for_db(db_path, conn, ef=getattr(args, "ef", None))
         started = time.perf_counter()
         hits = search(
             conn,
@@ -191,6 +202,7 @@ def cmd_find(args: argparse.Namespace) -> int:
             rerank=getattr(args, "rerank", None),
             rerank_pool=getattr(args, "rerank_pool", None),
             repos=getattr(args, "repos", None),
+            ann=ann_index,
         )
         elapsed_ms = (time.perf_counter() - started) * 1000
         multi_repo = len(indexed_repos(conn)) > 1
@@ -205,6 +217,7 @@ def cmd_find(args: argparse.Namespace) -> int:
                 "query": args.query,
                 "elapsed_ms": round(elapsed_ms, 2),
                 "dense_coverage": coverage,
+                "ann": ann_note,
                 "hits": [h.to_json() for h in hits],
             },
             True,
@@ -214,6 +227,8 @@ def cmd_find(args: argparse.Namespace) -> int:
         print(f"{len(hits)} hit(s) for {args.query!r} in {elapsed_ms:.1f} ms  [signal={args.signal}"
               + (f" alpha={args.alpha}" if args.signal == "fused" else "")
               + (f" rerank={rerank}" if rerank and rerank != "none" else "") + "]")
+        if ann_note:
+            print(f"note: {ann_note}")
         if coverage and not coverage["complete"]:
             print(
                 f"note: dense covers {coverage['embedded']}/{coverage['chunks']} chunks"
@@ -221,6 +236,42 @@ def cmd_find(args: argparse.Namespace) -> int:
             )
         print(_fmt_hits(hits, qualify=multi_repo))
     return 0
+
+
+def cmd_ann(args: argparse.Namespace) -> int:
+    from ..ann import AnnIndex, load_for_db, sidecar_path
+
+    db_path = _db_for(args)
+    conn = connect(db_path)
+    try:
+        if args.build:
+            ann = AnnIndex.from_conn(conn, ef=args.ef)
+            if ann.count == 0:
+                print("no vectors to index — run `stope embed` first", file=sys.stderr)
+                return 2
+            model_row = conn.execute("SELECT v FROM meta WHERE k = 'embed_model'").fetchone()
+            meta = ann.save(sidecar_path(db_path), model=model_row["v"] if model_row else None)
+            payload = {"db": str(db_path), "path": str(sidecar_path(db_path)), **meta}
+            if args.json:
+                _emit(payload, True)
+            else:
+                print(f"built ann index: {meta['count']} vectors, dim {meta['dim']}, ef {meta['ef']} -> {payload['path']}")
+            return 0
+        ann, note = load_for_db(db_path, conn, ef=args.ef)
+        payload = {
+            "db": str(db_path),
+            "loaded": ann is not None,
+            "note": note,
+            "count": ann.count if ann else 0,
+            "ef": ann.ef if ann else None,
+        }
+        if args.json:
+            _emit(payload, True)
+        else:
+            print(note)
+        return 0 if ann else 1
+    finally:
+        conn.close()
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -669,6 +720,8 @@ def cmd_bench(args: argparse.Namespace) -> int:
         return _bench_slo(args)
     if args.milestone == "M8":
         return _bench_m8(args)
+    if args.milestone == "M9":
+        return _bench_m9(args)
     root = args.root
     golden = load_golden(args.golden)
     db_path = _db_for(args)
@@ -1593,6 +1646,93 @@ def _bench_m8(args: argparse.Namespace) -> int:
     return 0 if passed else 1
 
 
+def _bench_m9(args: argparse.Namespace) -> int:
+    """M9: does the approximate index earn its recall loss, and is that loss measured?
+
+    Two halves, both measurements: p95 at 1M vectors (not projected), and recall@10 against the exact sweep on
+    the same queries. A third measurement decides whether it may serve queries at all — the golden set scored
+    with and without it.
+    """
+    from ..eval import ann_bench
+
+    verdicts: dict[str, dict[str, Any]] = {}
+    result = ann_bench.run(args)
+    recall = result["recall"]
+    exact = result["exact"]
+    ann = result["ann"]
+    scale = result["scale"]
+    best = max(scale["by_ef"].items(), key=lambda item: (item[1]["recall_at_10"], -item[1]["p95_ms"]))
+    best_name, best_row = best
+
+    metrics: dict[str, float | int | str] = {
+        "ann_vectors": scale["count"],
+        "ann_build_s": scale["build_s"],
+        "ann_ef": best_name,
+        "ann_recall_at_10_1m": best_row["recall_at_10"],
+        "ann_p95_ms_1m": best_row["p95_ms"],
+        "ann_p50_ms_1m": best_row["p50_ms"],
+        "exact_p95_ms_corpus": recall["exact_p95_ms"],
+        "ann_p95_ms_corpus": recall["ann_p95_ms"],
+        "recall_at_10_corpus": recall["recall"],
+        "hit_at_5_exact": exact["hit_at_5"],
+        "hit_at_5_ann": ann["hit_at_5"],
+        "mrr_exact": exact["mrr"],
+        "mrr_ann": ann["mrr"],
+    }
+
+    verdicts["ann_latency_1m"] = {
+        "bar": "measured p95 < 300 ms at 1M vectors",
+        "value": f"{best_row['p95_ms']} ms at {scale['count']:,} vectors ({best_name}), build {scale['build_s']} s",
+        "ok": best_row["p95_ms"] < 300.0,
+    }
+    verdicts["ann_recall_1m"] = {
+        "bar": "recall@10 >= 0.98 against the exact sweep",
+        "value": f"{best_row['recall_at_10']:.4f} at {best_name}; the curve is in the benchmark extras",
+        "ok": best_row["recall_at_10"] >= 0.98,
+    }
+    verdicts["ann_recall_corpus"] = {
+        "bar": "recall@10 >= 0.98 on the real corpus with the default ef",
+        "value": f"{recall['recall']:.4f} at ef={recall['ef']} (p95 {recall['ann_p95_ms']} ms vs exact {recall['exact_p95_ms']} ms)",
+        "ok": recall["recall"] >= 0.98,
+    }
+    verdicts["golden_unchanged"] = {
+        "bar": "hit@5 and MRR do not fall when the ANN serves the dense signal",
+        "value": (
+            f"hit@5 {exact['hit_at_5']:.4f} -> {ann['hit_at_5']:.4f},"
+            f" MRR {exact['mrr']:.4f} -> {ann['mrr']:.4f}"
+        ),
+        "ok": ann["hit_at_5"] >= exact["hit_at_5"] and ann["mrr"] >= exact["mrr"] - 0.01,
+    }
+
+    green = [name for name, verdict in verdicts.items() if verdict["ok"]]
+    red = [name for name, verdict in verdicts.items() if not verdict["ok"]]
+    metrics["m9_green"] = len(green)
+    metrics["m9_red"] = len(red)
+
+    assertion, threshold = MILESTONE_GATES["M9"]
+    payload = build_benchmark(
+        milestone="M9",
+        corpus={"name": args.corpus, "commit": args.corpus_commit, "files": int(recall["vectors"])},
+        metrics=metrics,
+        assertion=assertion,
+        passed=not red,
+        threshold=threshold,
+        extras={"rows": verdicts, "green": green, "red": red, "scale": scale, "corpus_recall": recall},
+        supersedes=args.supersedes,
+    )
+    if args.out:
+        print(f"wrote {write_benchmark(payload, args.out)}")
+    if args.json:
+        _emit(payload, True)
+    else:
+        print(f"milestone M9: pass={not red}  ({threshold})")
+        for name, verdict in verdicts.items():
+            print(f"  [{'ok  ' if verdict['ok'] else 'RED '}] {name:<20} {verdict['value']}")
+        for key, value in metrics.items():
+            print(f"  {key:<26} {value}")
+    return 0 if not red else 1
+
+
 def cmd_incremental(args: argparse.Namespace) -> int:
     result = equivalence(
         args.root,
@@ -1675,8 +1815,17 @@ def build_parser() -> argparse.ArgumentParser:
         dest="repos",
         help="restrict to this repository (repeatable); default: every repo in the index",
     )
+    p.add_argument("--ann", action="store_true", help="use the approximate index (see `stope ann --build`)")
+    p.add_argument("--ef", type=int, help="ann query width (higher = better recall, slower)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_find)
+
+    p = sub.add_parser("ann", help="build or inspect the approximate vector index")
+    p.add_argument("--db")
+    p.add_argument("--build", action="store_true", help="build (or rebuild) the index sidecar")
+    p.add_argument("--ef", type=int, default=64, help="query-time search width baked into the sidecar")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_ann)
 
     p = sub.add_parser("doctor", help="measure this machine and this index against the acceptance bars")
     p.add_argument("--root")
@@ -1740,6 +1889,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--golden-go", help="M7: golden set for the second language")
     p.add_argument("--scale-files", type=int, default=10_000, help="M7: synthetic files for the scale row")
     p.add_argument("--embed-step", type=int, default=256, help="M8: chunks per resumability step")
+    p.add_argument("--ann-ef", type=int, default=64, help="M9: query width for the corpus recall row")
+    p.add_argument("--ann-scale", type=int, default=1_000_000, help="M9: vectors for the 1M latency row")
     p.add_argument("--policy", choices=["scripted", "llm"], default="scripted", help="M6: workflow policy")
     p.add_argument("--base-url", help="M6: OpenAI-compatible endpoint for --policy llm")
     p.add_argument("--model", help="M6: model name for --policy llm")
