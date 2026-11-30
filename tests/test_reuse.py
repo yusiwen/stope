@@ -160,7 +160,10 @@ def test_plan_reuse_matches_on_content_and_symbol(tmp_path: Path) -> None:
     from stope.index import DDL
 
     conn.executescript(DDL)
-    conn.execute("INSERT INTO files(id, path, sha256, size, language) VALUES (1, 'a.py', 'f', 1, 'python')")
+    conn.execute("INSERT INTO repos(id, name, root, indexed_at_ms) VALUES (1, 'test', '/tmp/test', 0)")
+    conn.execute(
+        "INSERT INTO files(id, repo_id, path, sha256, size, language) VALUES (1, 1, 'a.py', 'f', 1, 'python')"
+    )
     conn.executemany(
         "INSERT INTO chunks(id, file_id, ord, start_line, end_line, text, sha256, symbol, symbol_kind)"
         " VALUES (?, 1, ?, 1, 2, 'body', ?, ?, 'function')",

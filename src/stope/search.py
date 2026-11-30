@@ -35,6 +35,11 @@ RRF_K = 60
 _TERM_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|\d{2,}|[\u4e00-\u9fff]+")
 
 
+def indexed_repos(conn: sqlite3.Connection) -> list[str]:
+    """Every repository in this index, so callers can render multi-repo hits unambiguously."""
+    return [row["name"] for row in conn.execute("SELECT name FROM repos ORDER BY name")]
+
+
 def terms_of(query: str) -> list[str]:
     """Tokenise a query: identifiers stay whole, CJK runs stay whole (FTS5 splits neither).
 
@@ -56,6 +61,7 @@ def build_match_query(query: str) -> str:
 
 def _row_to_hit(row: Any, score: float, source: str, explain: dict[str, Any] | None = None) -> Hit:
     return Hit(
+        repo=row["repo"] if "repo" in row.keys() else "",
         path=row["path"],
         start_line=row["start_line"],
         end_line=row["end_line"],
@@ -72,29 +78,47 @@ def _rows_for(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, Any]:
         return {}
     placeholders = ",".join("?" for _ in ids)
     rows = conn.execute(
-        f"SELECT c.id AS chunk_id, f.path AS path, c.start_line, c.end_line, c.symbol, c.ord"
-        f" FROM chunks c JOIN files f ON f.id = c.file_id WHERE c.id IN ({placeholders})",
+        f"SELECT c.id AS chunk_id, f.path AS path, r.name AS repo, c.start_line, c.end_line,"
+        f" c.symbol, c.ord"
+        f" FROM chunks c JOIN files f ON f.id = c.file_id JOIN repos r ON r.id = f.repo_id"
+        f" WHERE c.id IN ({placeholders})",
         tuple(ids),
     ).fetchall()
     return {row["chunk_id"]: row for row in rows}
 
 
-def search_bm25(conn: sqlite3.Connection, query: str, *, k: int = 10) -> list[Hit]:
+def _repo_clause(repos: Sequence[str] | None, column: str = "r.name") -> tuple[str, tuple[str, ...]]:
+    """`AND r.name IN (?, ?)` for a repo filter, or nothing.
+
+    Multi-repo search has to be explicit about this: without a filter, a query about `adapters` returns
+    hits from every repository that has a file by that name, which is correct but rarely what the caller
+    meant.
+    """
+    if not repos:
+        return "", ()
+    placeholders = ", ".join("?" for _ in repos)
+    return f" AND {column} IN ({placeholders})", tuple(repos)
+
+
+def search_bm25(
+    conn: sqlite3.Connection, query: str, *, k: int = 10, repos: Sequence[str] | None = None
+) -> list[Hit]:
     match = build_match_query(query)
     if not match:
         return []
     sql = (
-        "SELECT c.id AS chunk_id, f.path AS path, c.start_line, c.end_line, c.symbol,"
-        "       c.ord, c.text AS text, bm25(chunks_fts) AS raw"
+        "SELECT c.id AS chunk_id, f.path AS path, r.name AS repo, c.start_line, c.end_line,"
+        "       c.symbol, c.ord, c.text AS text, bm25(chunks_fts) AS raw"
         " FROM chunks_fts"
         " JOIN chunks c ON c.id = chunks_fts.rowid"
         " JOIN files  f ON f.id = c.file_id"
+        " JOIN repos  r ON r.id = f.repo_id"
         " WHERE chunks_fts MATCH ?"
-        " ORDER BY raw"
-        " LIMIT ?"
     )
+    clause, clause_args = _repo_clause(repos)
+    sql += clause + " ORDER BY raw LIMIT ?"
     try:
-        rows = conn.execute(sql, (match, k)).fetchall()
+        rows = conn.execute(sql, (match, *clause_args, k)).fetchall()
     except sqlite3.OperationalError:
         # a query that does not survive FTS5 parsing scores zero rather than crashing the caller
         return []
@@ -109,12 +133,27 @@ def search_dense(
     embedder: Embedder | None = None,
     matrix: np.ndarray | None = None,
     ids: np.ndarray | None = None,
+    repos: Sequence[str] | None = None,
 ) -> list[Hit]:
     embedder = embedder or get_embedder()
     query_vec = embedder.embed([query])[0]
-    hits = vectors.search_vectors(conn, query_vec, k=k, ids=ids, matrix=matrix)
+    # Over-fetch when a repo filter is applied: the exact sweep has no reason to know about repos, so the
+    # filter is applied after the ids are resolved and the pool has to be larger to stay full.
+    fetch = k * 4 if repos else k
+    hits = vectors.search_vectors(conn, query_vec, k=fetch, ids=ids, matrix=matrix)
     rows = _rows_for(conn, [h.chunk_id for h in hits])
-    return [_row_to_hit(rows[h.chunk_id], h.score, "dense") for h in hits if h.chunk_id in rows]
+    wanted = set(repos or ())
+    out: list[Hit] = []
+    for hit in hits:
+        row = rows.get(hit.chunk_id)
+        if row is None:
+            continue
+        if wanted and row["repo"] not in wanted:
+            continue
+        out.append(_row_to_hit(row, hit.score, "dense"))
+        if len(out) >= k:
+            break
+    return out
 
 
 def fuse(
@@ -146,6 +185,7 @@ def fuse(
         base = meta[chunk_id]
         fused.append(
             Hit(
+                repo=base.repo,
                 path=base.path,
                 start_line=base.start_line,
                 end_line=base.end_line,
@@ -172,7 +212,8 @@ def load_candidates(conn: sqlite3.Connection, hits: Sequence[Hit]) -> list[Candi
     placeholders = ", ".join("?" for _ in hits)
     rows = conn.execute(
         f"SELECT c.id AS chunk_id, c.text, c.symbol_kind, f.language"
-        f" FROM chunks c JOIN files f ON f.id = c.file_id WHERE c.id IN ({placeholders})",
+        f" FROM chunks c JOIN files f ON f.id = c.file_id JOIN repos r ON r.id = f.repo_id"
+        f" WHERE c.id IN ({placeholders})",
         tuple(hit.chunk_id for hit in hits),
     ).fetchall()
     by_id = {row["chunk_id"]: row for row in rows}
@@ -200,6 +241,7 @@ def search(
     rerank: str | None = None,
     rerank_pool: int | None = None,
     rerank_floor: bool = True,
+    repos: Sequence[str] | None = None,
 ) -> list[Hit]:
     """Retrieve top-``k`` chunks with the chosen signal, optionally reranked by a second stage.
 
@@ -221,13 +263,17 @@ def search(
         stage_k = max(k, pool)
 
     if signal == "bm25":
-        hits = _bm25_with_explain(conn, query, k=stage_k) if explain else search_bm25(conn, query, k=stage_k)
+        hits = (
+            _bm25_with_explain(conn, query, k=stage_k, repos=repos)
+            if explain
+            else search_bm25(conn, query, k=stage_k, repos=repos)
+        )
     elif signal == "dense":
-        hits = search_dense(conn, query, k=stage_k, embedder=embedder)
+        hits = search_dense(conn, query, k=stage_k, embedder=embedder, repos=repos)
     else:
         hits = fuse(
-            search_bm25(conn, query, k=pool),
-            search_dense(conn, query, k=pool, embedder=embedder),
+            search_bm25(conn, query, k=pool, repos=repos),
+            search_dense(conn, query, k=pool, embedder=embedder, repos=repos),
             alpha=alpha,
             k=max(pool, stage_k),
         )
@@ -245,9 +291,11 @@ def search(
     return reranked[:k]
 
 
-def _bm25_with_explain(conn: sqlite3.Connection, query: str, *, k: int) -> list[Hit]:
+def _bm25_with_explain(
+    conn: sqlite3.Connection, query: str, *, k: int, repos: Sequence[str] | None = None
+) -> list[Hit]:
     """BM25 with per-hit reasons: which query terms matched, and how far behind the leader it sits."""
-    hits = search_bm25(conn, query, k=k)
+    hits = search_bm25(conn, query, k=k, repos=repos)
     if not hits:
         return hits
     q_terms = {t.lower() for t in terms_of(query)}

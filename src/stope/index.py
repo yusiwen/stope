@@ -35,13 +35,22 @@ CREATE TABLE IF NOT EXISTS meta (
     v TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS repos (
+    id           INTEGER PRIMARY KEY,
+    name         TEXT    NOT NULL UNIQUE,
+    root         TEXT    NOT NULL,
+    indexed_at_ms INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS files (
     id           INTEGER PRIMARY KEY,
-    path         TEXT    NOT NULL UNIQUE,
+    repo_id      INTEGER NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+    path         TEXT    NOT NULL,
     sha256       TEXT    NOT NULL,
     size         INTEGER NOT NULL,
     language     TEXT    NOT NULL,
-    parse_status TEXT    NOT NULL DEFAULT 'fallback'   -- parsed | degraded | fallback
+    parse_status TEXT    NOT NULL DEFAULT 'fallback',  -- parsed | degraded | fallback
+    UNIQUE (repo_id, path)
 );
 
 CREATE TABLE IF NOT EXISTS chunks (
@@ -57,6 +66,7 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chunks_file ON chunks(file_id, ord);
+CREATE INDEX IF NOT EXISTS idx_files_repo ON files(repo_id);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
     text,
@@ -202,6 +212,7 @@ def index_repo(
     backend: str | None = None,
     model: str | None = None,
     reuse: str = "chunk",
+    repo: str | None = None,
 ) -> IndexStats:
     """Bring the index for ``root`` up to date. Idempotent; safe to interrupt.
 
@@ -216,6 +227,7 @@ def index_repo(
     root_path = Path(root).resolve()
     stats = IndexStats()
 
+    repo_name = (repo or root_path.name or "root").strip() or "root"
     refs, skipped = scan_repo(root_path, max_bytes=max_bytes)
     stats.scanned = len(refs)
     stats.skipped = sum(skipped.values())
@@ -226,9 +238,19 @@ def index_repo(
     embedded = 0
     pending: list[tuple[int, str, str | None, str]] = []
     try:
+        conn.execute(
+            "INSERT INTO repos(name, root, indexed_at_ms) VALUES (?, ?, ?)"
+            " ON CONFLICT(name) DO UPDATE SET root=excluded.root, indexed_at_ms=excluded.indexed_at_ms",
+            (repo_name, str(root_path), int(time.time() * 1000)),
+        )
+        repo_id = int(conn.execute("SELECT id FROM repos WHERE name = ?", (repo_name,)).fetchone()["id"])
+
+        # Scoped to this repository: another repo's files are not "missing", they are simply not ours.
         existing = {
             row["path"]: (row["id"], row["sha256"])
-            for row in conn.execute("SELECT id, path, sha256 FROM files")
+            for row in conn.execute(
+                "SELECT id, path, sha256 FROM files WHERE repo_id = ?", (repo_id,)
+            )
         }
         seen: set[str] = set()
 
@@ -250,8 +272,8 @@ def index_repo(
                 )
             else:
                 cur = conn.execute(
-                    "INSERT INTO files(path, sha256, size, language) VALUES (?, ?, ?, ?)",
-                    (ref.path, ref.sha256, ref.size, ref.language),
+                    "INSERT INTO files(repo_id, path, sha256, size, language) VALUES (?, ?, ?, ?, ?)",
+                    (repo_id, ref.path, ref.sha256, ref.size, ref.language),
                 )
                 file_id = int(cur.lastrowid or 0)
 
@@ -312,6 +334,7 @@ def index_repo(
 
         total_chunks = conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()["n"]
         _set_meta(conn, "root", str(root_path))
+        _set_meta(conn, "repo", repo_name)
         _set_meta(conn, "indexed_at_ms", str(int(time.time() * 1000)))
         _set_meta(conn, "chunks", str(total_chunks))
         _set_meta(conn, "max_chars", str(max_chars))

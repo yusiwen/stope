@@ -1,0 +1,10 @@
+{"id": "g01", "query": "Engine.ServeHTTP", "path": "gin.go", "start_line": 690, "end_line": 704, "kind": "symbol"}
+{"id": "g02", "query": "Engine.Run", "path": "gin.go", "start_line": 560, "end_line": 583, "kind": "symbol"}
+{"id": "g03", "query": "Context.BindJSON", "path": "context.go", "start_line": 784, "end_line": 787, "kind": "symbol"}
+{"id": "g04", "query": "Context.Abort", "path": "context.go", "start_line": 212, "end_line": 218, "kind": "symbol"}
+{"id": "g05", "query": "RouterGroup.Use", "path": "routergroup.go", "start_line": 88, "end_line": 92, "kind": "symbol"}
+{"id": "g06", "query": "Engine.LoadHTMLGlob", "path": "gin.go", "start_line": 293, "end_line": 307, "kind": "symbol"}
+{"id": "g07", "query": "Context.Set", "path": "context.go", "start_line": 283, "end_line": 293, "kind": "symbol"}
+{"id": "g08", "query": "Engine.NoRoute", "path": "gin.go", "start_line": 348, "end_line": 352, "kind": "symbol"}
+{"id": "g09", "query": "Context.ShouldBindQuery", "path": "context.go", "start_line": 899, "end_line": 903, "kind": "symbol"}
+{"id": "g10", "query": "RecoveryWithWriter", "path": "recovery.go", "start_line": 44, "end_line": 50, "kind": "symbol"}

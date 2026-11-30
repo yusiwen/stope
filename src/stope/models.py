@@ -15,7 +15,7 @@ from typing import Any, Iterable
 #: read an index whose schema_version it does not know. v2 added files.parse_status
 #: (parsed / degraded / fallback) and symbol attribution on every chunk; v3 added
 #: chunk_vectors for the dense signal.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 #: Languages we can chunk. ``other`` is scanned but degraded to line windows.
 LANGUAGES = {
@@ -108,6 +108,7 @@ class Hit:
     end_line: int
     score: float
     chunk_id: int
+    repo: str = ""
     symbol: str | None = None
     source: str = "bm25"
     explain: dict[str, Any] = field(default_factory=dict)
@@ -119,6 +120,10 @@ class Hit:
 
     def ref(self) -> str:
         return f"{self.path}:{self.start_line}-{self.end_line}"
+
+    def qualified(self) -> str:
+        """`repo/path:span` — what a hit means when two repositories share a path."""
+        return f"{self.repo}/{self.ref()}" if self.repo else self.ref()
 
     def overlaps(self, start_line: int, end_line: int) -> bool:
         """True when this hit's span shares a line with the expected span."""

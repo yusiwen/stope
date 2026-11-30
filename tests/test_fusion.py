@@ -77,9 +77,10 @@ def test_vector_roundtrip_and_normalisation(tmp_path: Path) -> None:
 
     conn = connect(tmp_path / "v.db")
     init_schema(conn)
+    conn.execute("INSERT INTO repos(id, name, root, indexed_at_ms) VALUES (1, 'test', '/tmp/test', 0)")
     conn.execute(
-        "INSERT INTO files(path, sha256, size, language, parse_status)"
-        " VALUES ('f.py','x',1,'python','parsed')"
+        "INSERT INTO files(repo_id, path, sha256, size, language, parse_status)"
+        " VALUES (1, 'f.py','x',1,'python','parsed')"
     )
     conn.execute(
         "INSERT INTO chunks(file_id, ord, start_line, end_line, text, sha256, symbol, symbol_kind)"
