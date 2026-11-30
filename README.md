@@ -12,7 +12,7 @@ companion book, *Search over Source*.
 
 ## Status
 
-**M6 (MCP server).** Working today:
+**M7 (second language, multi-repo, measured SLOs).** Working today:
 
 - `stope index <repo>` — scan, filter (binaries, secrets, vendored trees), chunk, store in SQLite
 - `stope find "<query>"` — lexical, dense or fused retrieval (`--signal bm25|dense|fused`),
@@ -57,7 +57,20 @@ Measured (M6): a resident MCP server answers in 25.4 ms p95 where a one-shot CLI
 the 285 ms model load disappears when the process stays up. The scripted workflow locates the target
 symbol at rank 1, edits it and passes its own tests in one pass.
 
-Not yet: a second language and multi-repo (M7), packaging and `doctor` (M8).
+A second language and many repositories (M7): `--repo` scopes a query, hits name their repository, and a Go
+file is chunked through the same profile mechanism as Python — `stope index gin --repo gin` next to
+`stope index requests --repo requests` puts both in one SQLite file (4,046 chunks, 213 files). Go retrieval on
+a ten-row golden set: hit@5 1.000 / MRR 0.950. On the two-repo index the Python set scores 0.9062 filtered
+against 0.8438 unfiltered.
+
+Dense indexing is optional and deferred: `stope index --defer-embedding` writes chunks in milliseconds and
+leaves vectors pending, `stope embed` finishes them in resumable batches, and `find --signal fused` on a
+partly embedded index reports exactly how much of the dense signal it has. Measured on this CPU: lexical
+119 files in 118 ms, the same corpus embedded at ~15k characters/s (over two hours for a 10k-file repository),
+which is why serving first and embedding later is the default story rather than a speed optimisation.
+
+Not yet: packaging, `doctor`, and default lazy indexing wired into the CLI flow (M8); an ANN index and a
+faster embedding pass (M9).
 
 ## Why the incremental decision is per chunk
 

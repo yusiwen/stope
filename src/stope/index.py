@@ -209,6 +209,7 @@ def index_repo(
     max_chars: int = DEFAULT_MAX_CHARS,
     force: bool = False,
     dense: bool = True,
+    defer_embedding: bool = False,
     backend: str | None = None,
     model: str | None = None,
     reuse: str = "chunk",
@@ -222,6 +223,11 @@ def index_repo(
       genuinely new chunks are embedded. An edit inside one function re-embeds one chunk.
     * ``"file"`` — every chunk of a changed file is rebuilt, which is what M1-M3 did. Kept so the
       benchmark can measure the difference instead of asserting it.
+
+    ``defer_embedding`` writes the chunks and leaves their vectors pending, so the index is searchable
+    lexically in seconds on a corpus that would take minutes to embed. ``embed_pending`` finishes the job
+    later, in resumable batches; ``dense_coverage`` reports how much of the index the dense signal
+    currently covers. A deferred index is *incomplete*, not broken — ``verify`` keeps those two apart.
     """
     started = time.monotonic()
     root_path = Path(root).resolve()
@@ -320,7 +326,7 @@ def index_repo(
                 conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
                 stats.removed += 1
 
-        if dense and pending:
+        if dense and pending and not defer_embedding:
             embedder = get_embedder(backend, model)
             stats.embed_model = embedder.name
             batch = 64
@@ -338,9 +344,10 @@ def index_repo(
         _set_meta(conn, "indexed_at_ms", str(int(time.time() * 1000)))
         _set_meta(conn, "chunks", str(total_chunks))
         _set_meta(conn, "max_chars", str(max_chars))
-        if dense:
+        if dense and not defer_embedding:
             _set_meta(conn, "embed_model", stats.embed_model or get_embedder(backend, model).name)
         _set_meta(conn, "vector_count", str(vectors.vector_count(conn)))
+        _set_meta(conn, "embed_pending", str(vectors.count_pending(conn)))
         conn.execute("COMMIT")
     except Exception:
         conn.execute("ROLLBACK")
@@ -380,18 +387,106 @@ def verify(conn: sqlite3.Connection) -> dict[str, object]:
     ).fetchone()["n"]
     checks["vectors"] = vectors.vector_count(conn)
     checks["vector_dim"] = vectors.dim_of(conn)
-    checks["missing_vectors"] = (
-        checks["chunks"] - checks["vectors"] if checks["vector_dim"] is not None else 0
-    )
+    # Counted from the join, not from ``chunks - vectors``: with `--no-dense` (or a schema old enough to lack
+    # the table) the subtraction would report zero missing vectors for an index that has none, which is the
+    # difference between "nothing is owed" and "everything is owed".
+    try:
+        checks["missing_vectors"] = vectors.count_pending(conn)
+    except sqlite3.OperationalError:
+        checks["missing_vectors"] = checks["chunks"]
+    # Two different questions, deliberately not folded into one boolean: is the index *corrupt*, and is it
+    # *finished*. A deferred or interrupted embedding run leaves the second false and the first true — and a
+    # tool that reports "broken" for that teaches its user to ignore the word.
+    checks["embedding"] = {
+        "chunks": checks["chunks"],
+        "embedded": checks["vectors"],
+        "missing": checks["missing_vectors"],
+        "complete": checks["missing_vectors"] == 0,
+    }
     checks["ok"] = (
         checks["schema_ok"]
         and checks["fts_rows"] == checks["chunks"]
         and checks["orphan_chunks"] == 0
         and checks["missing_fts_rows"] == 0
         and checks["duplicate_ord"] == 0
-        and checks["missing_vectors"] == 0
     )
     return checks
+
+
+def dense_coverage(conn: sqlite3.Connection) -> dict[str, Any]:
+    """How much of the index the dense signal can currently reach.
+
+    ``find --signal fused`` on a deferred index is not a bug: it fuses BM25 against the vectors that exist.
+    The number matters because it is the difference between "the answer is not there" and "the answer is
+    not embedded yet", and the tool has to be able to say which.
+    """
+    chunks = int(conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()["n"])
+    embedded = vectors.vector_count(conn)
+    return {
+        "chunks": chunks,
+        "embedded": embedded,
+        "missing": max(0, chunks - embedded),
+        "ratio": (embedded / chunks) if chunks else 0.0,
+        "complete": chunks == embedded,
+    }
+
+
+def embed_pending(
+    conn: sqlite3.Connection,
+    *,
+    backend: str | None = None,
+    model: str | None = None,
+    limit: int | None = None,
+    batch: int = 64,
+) -> dict[str, object]:
+    """Embed the chunks that have no vector yet, one committed batch at a time.
+
+    Resumable by construction: every batch is its own transaction, so an interrupted run loses at most the
+    batch it was in, and the next call picks up exactly where it stopped. ``limit`` makes the same property
+    testable without killing a process.
+    """
+    started = time.monotonic()
+    sql = (
+        "SELECT c.id AS id, f.path AS path, c.symbol AS symbol, c.text AS body"
+        " FROM chunks c JOIN files f ON f.id = c.file_id"
+        " LEFT JOIN chunk_vectors v ON v.chunk_id = c.id"
+        " WHERE v.chunk_id IS NULL ORDER BY c.id"
+    )
+    params: tuple[object, ...] = ()
+    if limit is not None:
+        sql += " LIMIT ?"
+        params = (int(limit),)
+    pending = conn.execute(sql, params).fetchall()
+
+    embedded = 0
+    embedder = None
+    if pending:
+        embedder = get_embedder(backend, model)
+        _set_meta(conn, "embed_model", embedder.name)
+        for start_idx in range(0, len(pending), batch):
+            slice_ = pending[start_idx : start_idx + batch]
+            texts = [embedding_text(row["path"], row["symbol"], row["body"]) for row in slice_]
+            matrix = embedder.embed(texts)
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                vectors.store_vectors(conn, [(int(row["id"]), matrix[i]) for i, row in enumerate(slice_)])
+                _set_meta(conn, "vector_count", str(vectors.vector_count(conn)))
+                _set_meta(conn, "embed_pending", str(vectors.count_pending(conn)))
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            embedded += len(slice_)
+
+    elapsed = time.monotonic() - started
+    return {
+        "pending_at_start": len(pending),
+        "embedded": embedded,
+        "remaining": vectors.count_pending(conn),
+        "model": embedder.name if embedder else None,
+        "elapsed_ms": int(elapsed * 1000),
+        "chunks_per_s": round(embedded / elapsed, 1) if elapsed > 0 and embedded else 0.0,
+    }
 
 
 def chunk_fingerprints(conn: sqlite3.Connection) -> set[tuple[str, int, int, int, str]]:

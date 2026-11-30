@@ -15,7 +15,7 @@ milestone that measures them instead of assuming them. Measured on the machine t
 | second language | parses and chunks with the same instrument | Go: 119/119 files chunked, boundaries clean, hit@5 1.0 on a 10-row symbol set | green |
 | multi-repo | two repos in one index, hits name their repo | 2 repos, 4,046 chunks, filtered hit@5 0.9062 against 0.8438 unfiltered | green |
 | scale, lexical | 10k files cold < 60 s | **0.82 s** for 10k files / 40k chunks; 100k projected at 8.2 s | green |
-| scale, with embeddings | (same row, default configuration) | 355 chunks/s -> **112.6 s** for 10k files | **red** |
+| scale, with embeddings | (same row, default configuration) | 15.0k chars/s -> **124 min** for 10k files | **red** |
 | query latency | p95 < 300 ms at 1M chunks | 35.3 ms at 4,046 chunks -> **353 ms projected at 1M** | **red** |
 | incremental | one edited file < 3 s | 217 ms (lexical, 10k-file corpus) | green |
 | crash safety | interruption never leaves a half-built index | SIGKILL mid-index -> `verify` ok | green |
@@ -26,10 +26,11 @@ milestone that measures them instead of assuming them. Measured on the machine t
 
 Two rows are red, and both are red for a *specific, fixable* reason rather than because the engine is slow:
 
-1. **Embedding throughput.** 355 chunks/s with `bge-small-en-v1.5` on CPU (ONNX). 40k chunks = 113 s. The
-   row was written as "10k files cold index < 60 s" without distinguishing the lexical path from the dense
-   one — and the difference is three orders of magnitude. Green requires one of: a smaller/quantised
-   embedder, batching across cores, or making embeddings lazily built in the background.
+1. **Embedding throughput.** 15.0k characters/s with `bge-small-en-v1.5` on CPU (ONNX) — about two hours for
+   a 10k-file repository of this profile. The row was written as "10k files cold index < 60 s" without
+   distinguishing the lexical path from the dense one, and the difference is *four* orders of magnitude. Green
+   requires a smaller or quantised embedder, a much better batching story, or — the answer this milestone
+   actually takes — **not blocking on it**: serve the lexical index in under a second and stream vectors.
 2. **Query latency at 1M chunks.** The dense signal is an *exact* sweep (ADR §M3: no ANN index at 1,734
    chunks), so query cost is linear in chunk count: ~35 ms at ~4k chunks projects to ~353 ms at 1M. Green
    requires an ANN index (HNSW/IVF) — the thing M3 deliberately deferred until the data justified it. This
@@ -68,6 +69,23 @@ Two rows are red, and both are red for a *specific, fixable* reason rather than 
   it, is a decision.
 - The lexical path being 100× faster than the dense one is now a documented product fact rather than a
   surprise: `--no-dense` is a legitimate mode for huge repositories, and chapter 8 already priced it.
+
+## Revision — the first dense number was measured on the wrong corpus
+
+The first version of this record said *355 chunks/s, 112.6 s for 10k files*, and the book's chapter 22 was
+written around "two minutes". Both were wrong by a factor of 66, for a reason worth keeping: the instrument
+embedded 300 **synthetic** modules — ten-line files whose chunks average ~80 characters — and projected
+chunks/s forward. Per-chunk overhead dominates inputs that short. Re-measured on the benchmark corpus's own
+chunks, the rate is ~15–16.5k **characters**/s, and characters per second is the stable unit: two different
+corpora (Go, mean chunk 376 chars; Python, mean 866) agree to within one percent on chars/s while their
+chunks/s differ.
+
+The verdict never moved — red in every run, by every unit — but the magnitude did, and the magnitude is the
+product story: two minutes is "wait a bit", two hours is "the first search must not depend on this". That is
+why M8's fix is lazy serving rather than a faster embedder, and why M9 still has an embedding item.
+
+Superseding evidence: `benchmarks/2026-11-30-M7b-slo.json` (`supersedes` the 11-30 M7 file, which stays in the
+repository unchanged).
 
 ## Revisit when
 

@@ -79,6 +79,15 @@ def search_vectors(
     return [VectorHit(int(ids[i]), float(scores[i])) for i in top]
 
 
+def count_pending(conn: sqlite3.Connection) -> int:
+    """Chunks with no vector yet — the work `embed_pending` has left to do."""
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM chunks c"
+        " LEFT JOIN chunk_vectors v ON v.chunk_id = c.id WHERE v.chunk_id IS NULL"
+    ).fetchone()
+    return int(row["n"] if row else 0)
+
+
 def vector_count(conn: sqlite3.Connection) -> int:
     return int(conn.execute("SELECT COUNT(*) AS n FROM chunk_vectors").fetchone()["n"])
 

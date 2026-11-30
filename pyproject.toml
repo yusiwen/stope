@@ -1,6 +1,6 @@
 [project]
 name = "stope"
-version = "0.1.0"
+version = "0.7.0"
 description = "Offline, incremental code retrieval engine"
 readme = "README.md"
 requires-python = ">=3.13"
