@@ -168,3 +168,7 @@ def hit_at_k(rows: Iterable[dict[str, Any]], k: int) -> float:
     if not rows:
         return 0.0
     return sum(1 for r in rows if r.get("rank") is not None and r["rank"] <= k) / len(rows)
+
+#: Tables a read path may assume exist. Missing any of them means "there is no index here", which is a
+#: different answer from "the index is corrupt", and the CLI can say which.
+REQUIRED_TABLES = frozenset({"meta", "repos", "files", "chunks", "chunks_fts"})

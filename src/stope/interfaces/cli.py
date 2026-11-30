@@ -89,6 +89,43 @@ MILESTONE_GATES: dict[str, tuple[str, str]] = {
 }
 
 
+def _connect_checked(db_path: Path) -> Any:
+    """Open an index, or explain why there is none — never a raw sqlite traceback.
+
+    A stranger's first command is a query, not an index build. Before this guard, `stope find` against a path
+    with no index created an empty database and died with `OperationalError: no such table: repos`, which says
+    nothing about the fix. Reading commands are allowed to be the first command a user types, so they answer
+    like a tool: what is missing, and the exact command that fixes it.
+    """
+    from ..index import REQUIRED_TABLES, connect
+
+    import sqlite3 as _sqlite3
+
+    existed = db_path.exists()
+    try:
+        conn = connect(db_path)
+    except _sqlite3.DatabaseError as error:
+        # A file that is not a database at all fails before any table can be listed.
+        raise SystemExit(
+            f"{db_path} is not a stope index ({error})\n"
+            f"run `stope index <path-to-repo> --db {db_path}` to create one"
+        ) from None
+    try:
+        tables = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    except Exception:  # a file that is not a database at all
+        tables = set()
+    missing = sorted(REQUIRED_TABLES - tables)
+    if missing:
+        conn.close()
+        where = (
+            f"no index at {db_path}"
+            if not existed or not tables
+            else f"{db_path} is not a stope index (missing table: {missing[0]})"
+        )
+        raise SystemExit(f"{where}\nrun `stope index <path-to-repo> --db {db_path}` to create one")
+    return conn
+
+
 def _db_for(args: argparse.Namespace) -> Path:
     if getattr(args, "db", None):
         return Path(args.db)
@@ -183,7 +220,7 @@ def cmd_index(args: argparse.Namespace) -> int:
 
 def cmd_find(args: argparse.Namespace) -> int:
     db_path = _db_for(args)
-    conn = connect(db_path)
+    conn = _connect_checked(db_path)
     ann_note = None
     ann_index = None
     try:
@@ -242,7 +279,7 @@ def cmd_ann(args: argparse.Namespace) -> int:
     from ..ann import AnnIndex, load_for_db, sidecar_path
 
     db_path = _db_for(args)
-    conn = connect(db_path)
+    conn = _connect_checked(db_path)
     try:
         if args.build:
             ann = AnnIndex.from_conn(conn, ef=args.ef)
@@ -278,7 +315,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     from ..doctor import run as run_doctor
 
     db_path = _db_for(args)
-    conn = connect(db_path)
+    conn = _connect_checked(db_path)
     try:
         report = run_doctor(
             conn,
@@ -334,7 +371,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 def cmd_embed(args: argparse.Namespace) -> int:
     db_path = _db_for(args)
-    conn = connect(db_path)
+    conn = _connect_checked(db_path)
     try:
         coverage_before = dense_coverage(conn)
         result = embed_pending(
@@ -373,7 +410,7 @@ def cmd_embed(args: argparse.Namespace) -> int:
 
 def cmd_stat(args: argparse.Namespace) -> int:
     db_path = _db_for(args)
-    conn = connect(db_path)
+    conn = _connect_checked(db_path)
     try:
         report = coverage_report(conn, args.root)
         boundaries = boundary_integrity(conn, args.root)
@@ -405,7 +442,7 @@ def cmd_stat(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    conn = connect(_db_for(args))
+    conn = _connect_checked(_db_for(args))
     try:
         checks = verify_index(conn)
     finally:
@@ -419,7 +456,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
 def cmd_eval(args: argparse.Namespace) -> int:
     root = args.root
     golden = load_golden(args.golden)
-    conn = connect(_db_for(args))
+    conn = _connect_checked(_db_for(args))
     try:
         bm25 = score(conn, golden, k=args.k, signal=args.signal, alpha=args.alpha)
         curve = weight_curve(conn, golden, k=min(args.k, 5)) if args.curve else None
@@ -725,7 +762,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
     root = args.root
     golden = load_golden(args.golden)
     db_path = _db_for(args)
-    conn = connect(db_path)
+    conn = _connect_checked(db_path)
     try:
         checks = verify_index(conn)
         if not checks["ok"]:
@@ -918,7 +955,7 @@ def cmd_workflow(args: argparse.Namespace) -> int:
         sandbox = prepare_sandbox(args.corpus, Path(temporary.name) / "repo")
 
     db_path = Path(tempfile.mkdtemp(prefix="stope-wf-db-")) / "index.sqlite3"
-    conn = connect(db_path)
+    conn = _connect_checked(db_path)
     try:
         stats = index_repo(sandbox, conn)
         server = Server(root=sandbox, db=db_path)
@@ -1181,7 +1218,7 @@ def _bench_slo(args: argparse.Namespace) -> int:
     go_root = Path.home() / ".cache/stope/corpora/gin"
     go_golden = Path(args.golden_go) if args.golden_go else None
     if go_golden and go_golden.exists():
-        conn = connect(_db_for(args))
+        conn = _connect_checked(_db_for(args))
         try:
             rows = load_golden(go_golden)
             go_bm25 = score(conn, rows, k=args.k, signal="bm25")
@@ -1209,7 +1246,7 @@ def _bench_slo(args: argparse.Namespace) -> int:
         }
 
     # ── multi-repo ──────────────────────────────────────────────────────────────────────────────
-    conn = connect(_db_for(args))
+    conn = _connect_checked(_db_for(args))
     try:
         repos = indexed_repos(conn)
         rows = load_golden(args.golden)
@@ -1276,7 +1313,7 @@ def _bench_slo(args: argparse.Namespace) -> int:
         # The profile comes from the real corpus in --db (the synthetic one is a scale fixture, not code), and
         # the rate is measured on that corpus's own chunks.
         embedder = get_embedder(args.embed_backend, args.embed_model)
-        real = connect(_db_for(args))
+        real = _connect_checked(_db_for(args))
         try:
             sample_rows = real.execute(
                 "SELECT f.path AS path, c.symbol AS symbol, c.text AS text FROM chunks c"
@@ -1345,7 +1382,7 @@ def _bench_slo(args: argparse.Namespace) -> int:
         }
 
     # ── query latency ───────────────────────────────────────────────────────────────────────────
-    conn = connect(_db_for(args))
+    conn = _connect_checked(_db_for(args))
     try:
         rows = load_golden(args.golden)
         samples: list[float] = []
@@ -1394,7 +1431,7 @@ def _bench_slo(args: argparse.Namespace) -> int:
         "ok": bool(library_ok and "find" in tool_names and "verify" in tool_names),
     }
 
-    conn = connect(_db_for(args))
+    conn = _connect_checked(_db_for(args))
     try:
         secret_rows = conn.execute(
             "SELECT COUNT(*) AS n FROM files WHERE path LIKE '%.pem' OR path LIKE '%.key' OR path LIKE '%id_rsa%'"

@@ -26,7 +26,7 @@ from pathlib import Path
 from . import chunk_ast, vectors
 from .chunk import DEFAULT_MAX_CHARS, chunk_text
 from .embed import embedding_text, get_embedder
-from .models import SCHEMA_VERSION, IndexStats
+from .models import REQUIRED_TABLES, SCHEMA_VERSION, IndexStats
 from .scan import DEFAULT_MAX_BYTES, scan_repo
 
 DDL = """
