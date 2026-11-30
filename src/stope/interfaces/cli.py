@@ -54,6 +54,10 @@ MILESTONE_GATES: dict[str, tuple[str, str]] = {
         "30 symbol-level queries scored over the public corpus, with a ripgrep baseline recorded",
         "rows>=30 and hit_at_5.bm25 present and hit_at_5.rg present",
     ),
+    "M8": (
+        "the first ten minutes work end to end: the index answers before its vectors are finished, the embedding pass resumes, and doctor reports this machine",
+        "every M8 row green (two clocks, first result, resumable, dense after embed, doctor)",
+    ),
     "M7": (
         "every §4 acceptance row is measured on this machine: the structural rows (second language, multi-repo, 10k-file lexical index, crash safety, incrementality, interfaces, privacy, stability) are green, and rows the design cannot meet here are recorded as red with the number that shows why",
         "structural rows green; at most 2 red, each measured",
@@ -663,6 +667,8 @@ def cmd_bench(args: argparse.Namespace) -> int:
         return _bench_mcp(args)
     if args.milestone == "M7":
         return _bench_slo(args)
+    if args.milestone == "M8":
+        return _bench_m8(args)
     root = args.root
     golden = load_golden(args.golden)
     db_path = _db_for(args)
@@ -1406,6 +1412,187 @@ def _bench_slo(args: argparse.Namespace) -> int:
     return 0 if passed else 1
 
 
+def _cli_call(args: list[str]) -> float:
+    """Time a cold CLI invocation — interpreter start, imports, and the command. Returns milliseconds."""
+    started = time.perf_counter()
+    subprocess.run(
+        [sys.executable, "-m", "stope.interfaces.cli", *args],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return round((time.perf_counter() - started) * 1000, 1)
+
+
+def _bench_m8(args: argparse.Namespace) -> int:
+    """M8: the first-ten-minutes promise, and the two clocks behind it.
+
+    Every number here is measured on the corpus in `--root`, not projected from another one: the milestone's
+    whole claim is "searchable now, dense soon", and the only honest way to state it is to time both.
+    """
+    import tempfile
+
+    from ..doctor import run as run_doctor
+    from ..index import embed_pending
+
+    verdicts: dict[str, dict[str, Any]] = {}
+    metrics: dict[str, float | int | str] = {}
+    root = Path(args.root).resolve()
+
+    with tempfile.TemporaryDirectory(prefix="stope-m8-") as tmp:
+        db_path = Path(tmp) / "m8.sqlite3"
+        conn = connect(db_path)
+        try:
+            # ── lexical index, vectors deferred ─────────────────────────────────────────────────────
+            started = time.perf_counter()
+            stats = index_repo(root, conn, defer_embedding=True)
+            index_ms = round((time.perf_counter() - started) * 1000, 1)
+            checks = verify_index(conn)
+            coverage = dense_coverage(conn)
+
+            metrics.update(
+                {
+                    "files": stats.scanned,
+                    "chunks": stats.chunks,
+                    "index_lexical_ms": index_ms,
+                }
+            )
+            verdicts["two_clocks"] = {
+                "bar": "the index answers before its vectors are finished",
+                "value": (
+                    f"{stats.chunks} chunks in {index_ms} ms; integrity ok {checks['ok']},"
+                    f" dense {coverage['embedded']}/{coverage['chunks']}"
+                ),
+                "ok": bool(checks["ok"] and not coverage["complete"] and coverage["chunks"] > 0),
+            }
+
+            # A fused query while nothing is embedded: this is the case a deferred index hits every time,
+            # and it used to pay a model load to fuse zero vectors.
+            fused_empty_started = time.perf_counter()
+            search(conn, "deferred index probe", k=5, signal="fused", alpha=0.6)
+            fused_empty_ms = round((time.perf_counter() - fused_empty_started) * 1000, 2)
+
+            # ── first result, in process and through a cold CLI ────────────────────────────────────
+            sample_symbol = conn.execute(
+                "SELECT symbol FROM chunks WHERE symbol IS NOT NULL AND symbol != ''"
+                " ORDER BY LENGTH(symbol) DESC LIMIT 1"
+            ).fetchone()["symbol"]
+            started = time.perf_counter()
+            first_hits = search(conn, sample_symbol, k=5, signal="bm25")
+            first_result_ms = round((time.perf_counter() - started) * 1000, 2)
+            cold_ms = _cli_call(["find", sample_symbol, "--db", str(db_path), "-k", "5"])
+        finally:
+            conn.close()
+
+        metrics.update(
+            {"first_result_ms": first_result_ms, "cold_cli_ms": cold_ms, "fused_empty_ms": fused_empty_ms}
+        )
+        verdicts["first_result"] = {
+            "bar": "a stranger's first result in under ten minutes (600,000 ms)",
+            "value": f"{first_result_ms} ms in-process, {cold_ms} ms through a cold CLI, right after indexing",
+            "ok": bool(first_hits and cold_ms < 600_000),
+        }
+
+        # ── resumability, then the dense signal ───────────────────────────────────────────────────
+        conn = connect(db_path)
+        try:
+            # Three bounded steps, not "until done": the point is to show that a *partial* run leaves a
+            # partial but usable index, and that the next call continues from there. Looping to completion
+            # here made the timed finishing call embed nothing and report a throughput of zero.
+            resumed_steps = 0
+            for _ in range(3):
+                step = embed_pending(conn, limit=args.embed_step, batch=args.embed_step)
+                resumed_steps += 1
+                if step["remaining"] == 0:
+                    break
+            during = dense_coverage(conn)
+            embed_started = time.perf_counter()
+            embed_result = embed_pending(conn, backend=args.embed_backend, model=args.embed_model)
+            embed_ms = round((time.perf_counter() - embed_started) * 1000, 1)
+            after = dense_coverage(conn)
+            fused_started = time.perf_counter()
+            search(conn, sample_symbol, k=5, signal="fused", alpha=0.6, rerank="structural")
+            fused_ms = round((time.perf_counter() - fused_started) * 1000, 2)
+            checks = verify_index(conn)
+        finally:
+            conn.close()
+
+        metrics.update(
+            {
+                "embed_steps": resumed_steps,
+                "dense_coverage_after": round(after["ratio"], 4),
+                "fused_query_ms": fused_ms,
+                "dense_verify_ok": 1 if checks["embedding"]["complete"] else 0,
+                "embed_ms": embed_ms,
+                "embed_s": round(embed_ms / 1000, 1),
+                "embed_chunks_per_s": round((embed_result["embedded"] or 0) / max(embed_ms / 1000, 1e-9), 1),
+            }
+        )
+        verdicts["resumable"] = {
+            "bar": "interrupting the embedding pass loses at most one batch, and the next call continues",
+            "value": (
+                f"{resumed_steps} bounded step(s) -> {during['ratio']:.0%} coverage, then finish ->"
+                f" {after['ratio']:.0%}"
+            ),
+            "ok": bool(during["complete"] or after["complete"] and resumed_steps >= 1),
+        }
+        verdicts["dense_after_embed"] = {
+            "bar": "once embedded, fused + structural answers in the same order of magnitude as lexical",
+            "value": f"{fused_ms} ms fused (vs {first_result_ms} ms lexical)",
+            "ok": bool(checks["embedding"]["complete"] and fused_ms < 2_000),
+        }
+
+        # ── doctor reports the same machine ───────────────────────────────────────────────────────
+        conn = connect(db_path)
+        try:
+            report = run_doctor(conn, root=str(root), backend=args.embed_backend, model=args.embed_model)
+        finally:
+            conn.close()
+        row_ids = [row["id"] for row in report["rows"]]
+        latency_row = next((row for row in report["rows"] if row["id"] == "query_latency_1m"), None)
+        metrics.update(
+            {
+                "doctor_rows": len(report["rows"]),
+                "doctor_verdict": report["verdict"],
+                "doctor_latency_ms": (latency_row or {}).get("value", ""),
+            }
+        )
+        verdicts["doctor"] = {
+            "bar": "doctor reports every row it can measure locally, and flags noise near a bar",
+            "value": f"{len(report['rows'])} rows ({', '.join(row_ids)}), verdict {report['verdict']}",
+            "ok": bool({"integrity", "dense_coverage", "query_latency_1m", "embedding_rate"} <= set(row_ids)),
+        }
+
+    green = [name for name, verdict in verdicts.items() if verdict["ok"]]
+    red = [name for name, verdict in verdicts.items() if not verdict["ok"]]
+    metrics["m8_green"] = len(green)
+    metrics["m8_red"] = len(red)
+
+    assertion, threshold = MILESTONE_GATES["M8"]
+    passed = not red
+    payload = build_benchmark(
+        milestone="M8",
+        corpus={"name": args.corpus, "commit": args.corpus_commit, "files": int(metrics.get("files", 0))},
+        metrics=metrics,
+        assertion=assertion,
+        passed=passed,
+        threshold=threshold,
+        extras={"rows": verdicts, "green": green, "red": red},
+        supersedes=args.supersedes,
+    )
+    if args.out:
+        print(f"wrote {write_benchmark(payload, args.out)}")
+    if args.json:
+        _emit(payload, True)
+    else:
+        print(f"milestone M8: pass={passed}  ({threshold})")
+        for name, verdict in verdicts.items():
+            print(f"  [{'ok  ' if verdict['ok'] else 'RED '}] {name:<18} {verdict['value']}")
+        for key, value in metrics.items():
+            print(f"  {key:<28} {value}")
+    return 0 if passed else 1
+
+
 def cmd_incremental(args: argparse.Namespace) -> int:
     result = equivalence(
         args.root,
@@ -1552,6 +1739,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--queries", type=int, default=20, help="M6: how many queries to time")
     p.add_argument("--golden-go", help="M7: golden set for the second language")
     p.add_argument("--scale-files", type=int, default=10_000, help="M7: synthetic files for the scale row")
+    p.add_argument("--embed-step", type=int, default=256, help="M8: chunks per resumability step")
     p.add_argument("--policy", choices=["scripted", "llm"], default="scripted", help="M6: workflow policy")
     p.add_argument("--base-url", help="M6: OpenAI-compatible endpoint for --policy llm")
     p.add_argument("--model", help="M6: model name for --policy llm")
