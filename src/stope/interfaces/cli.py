@@ -1197,7 +1197,10 @@ def _bench_slo(args: argparse.Namespace) -> int:
         "privacy",
         "stability",
     }
-    passed = structural.issubset(set(green)) and red == sorted(set(verdicts) - structural) and len(red) <= 2
+    # The allowed reds are exactly the two performance rows ADR-0014 carves out. Anything else red — a
+    # structural row, or a performance row beyond those two — fails the gate.
+    allowed_red = {"scale_10k_dense", "query_latency_1m"}
+    passed = structural.issubset(set(green)) and set(red) <= allowed_red and len(red) <= 2
 
     payload = build_benchmark(
         milestone="M7",
