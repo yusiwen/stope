@@ -86,16 +86,24 @@ positional identity would invalidate the whole file on the most common edit ther
 
 ## Install
 
+Not on PyPI yet — `uv tool install stope` fails, because there is no such package there. Install from the
+repository:
+
 ```bash
-uv tool install stope        # or: uvx stope --help
+uv tool install --from git+https://github.com/yusiwen/stope stope
+stope --version       # 0.9.0 (index schema 5)
 ```
 
-From a checkout:
+From a checkout (for development):
 
 ```bash
 uv sync
 uv run stope --help
 ```
+
+`stope index` needs nothing else; the first `find` downloads the embedding model (453 MB) into
+`~/.cache/stope/models`. `--dense defer` is the default, so the lexical index is searchable before the
+vectors exist — `stope embed` fills them in later.
 
 ## Use
 
