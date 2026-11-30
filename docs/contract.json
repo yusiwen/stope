@@ -2,8 +2,8 @@
   "schema": 1,
   "tag": "charter/v1",
   "charter_version": "0.1",
-  "charter_sha256": "6cefff6edc4a721a3aec62741804f43cf8e839e6288a2ea3caa0252e0b3649e9",
-  "generated_at": "2026-11-30T01:36:05Z",
+  "charter_sha256": "1835f6714c548720abaff3d8e9d566ab3b4d643a6ad606965f072d64147cd836",
+  "generated_at": "2026-11-30T02:07:49Z",
   "milestones": [
     {
       "id": "M0",
@@ -57,9 +57,9 @@
     {
       "id": "M7",
       "deliverable": "Second language + multi-repo + performance",
-      "assertion": "Every SLO row in §4 green",
+      "assertion": "Every §4 row measured: structural rows green, and performance rows green or carried as named limits with their numbers (ADR-0014)",
       "chapters": "20–22",
-      "fallback": "Drop a row (multi-repo first) rather than miss the date"
+      "fallback": "A structural row red → fix it; a performance row red → it becomes M8 scope, measured"
     },
     {
       "id": "M8",
