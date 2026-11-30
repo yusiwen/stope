@@ -2,8 +2,8 @@
   "schema": 1,
   "tag": "charter/v1",
   "charter_version": "0.1",
-  "charter_sha256": "36bfc84bdbf61b1d9ff1b91e734afac1c4790e94af514684448bc037f7e49345",
-  "generated_at": "2026-11-29T15:56:55Z",
+  "charter_sha256": "6cefff6edc4a721a3aec62741804f43cf8e839e6288a2ea3caa0252e0b3649e9",
+  "generated_at": "2026-11-30T01:36:05Z",
   "milestones": [
     {
       "id": "M0",
@@ -50,7 +50,7 @@
     {
       "id": "M6",
       "deliverable": "MCP server + a real agent workflow",
-      "assertion": "A client locates, edits and passes tests over a real MCP round trip; resident p95 halves against one-shot CLI (ADR-0013); the model-driven policy is recorded as pending when no endpoint exists",
+      "assertion": "A **model** uses the MCP surface to locate, edit and pass tests on a real change; resident p95 halves against one-shot CLI (ADR-0013)",
       "chapters": "17–19",
       "fallback": "Agent friction means the interface is wrong"
     },
