@@ -84,6 +84,8 @@ class WorkflowResult:
     transcript: list[dict[str, Any]] = field(default_factory=list)
     error: str | None = None
     model: str | None = None
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -97,6 +99,8 @@ class WorkflowResult:
             "elapsed_ms": self.elapsed_ms,
             "mcp_calls": self.mcp_calls,
             "model": self.model,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
             "error": self.error,
             "transcript": self.transcript,
         }
@@ -152,11 +156,16 @@ def add_class_attribute(sandbox: Path) -> bool:
     return True
 
 
-def run_tests(sandbox: Path, timeout: float = 300.0) -> tuple[bool, str]:
-    """Run the workflow's own test file against the sandbox source, not the installed package."""
+def run_tests(sandbox: Path, target: str | None = None, timeout: float = 300.0) -> tuple[bool, str]:
+    """Run pytest in the sandbox against the sandbox source, not the installed package.
+
+    ``target`` is a pytest selector such as ``"tests/test_requests.py -k strip_auth"``. An agent needs to
+    choose what to run — a fixed file name is a harness convenience, not a tool.
+    """
     env = {**os.environ, "PYTHONPATH": str(sandbox / "src")}
+    selector = target.split() if target else [TEST_FILE]
     process = subprocess.run(
-        [sys.executable, "-m", "pytest", TEST_FILE, "-q", "--no-header", "-p", "no:cacheprovider"],
+        [sys.executable, "-m", "pytest", *selector, "-q", "--no-header", "-p", "no:cacheprovider"],
         cwd=sandbox,
         capture_output=True,
         text=True,
@@ -197,7 +206,7 @@ def run_scripted(client: BaseClient, sandbox: Path, result: WorkflowResult) -> N
     result.transcript.append({"step": "edit", "path": result.located_path})
 
     (sandbox / TEST_FILE).write_text(TEST_SOURCE, encoding="utf-8")
-    passed, output = run_tests(sandbox)
+    passed, output = run_tests(sandbox, TEST_FILE)
     result.tests_passed = passed
     result.transcript.append({"step": "test", "passed": passed, "output": output})
     result.turns = 3
@@ -259,7 +268,15 @@ def _tool_definitions() -> list[dict[str, Any]]:
             },
             ["path", "old", "new"],
         ),
-        fn("run_tests", "Run the workflow test file", {"args": {"type": "string"}}, []),
+        fn(
+            "run_tests",
+            (
+                "Run pytest in the repository with a selector, for example "
+                "'tests/test_requests.py -k strip_auth'. The repository source is already on PYTHONPATH."
+            ),
+            {"args": {"type": "string"}},
+            [],
+        ),
     ]
 
 
@@ -267,7 +284,14 @@ def run_llm(client: BaseClient, sandbox: Path, result: WorkflowResult, policy: L
     """The same loop with a model choosing the tool calls."""
     result.model = policy.model
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": "You are a coding agent. Use the tools. Keep edits minimal."},
+        {
+            "role": "system",
+            "content": (
+                "You are a coding agent working in a Python repository: library code under src/, tests under "
+                "tests/. Use the tools to search, read and edit; keep edits minimal; finish only when a test "
+                "run reports passed=true. Do not ask questions."
+            ),
+        },
         {"role": "user", "content": TASK_PROMPT},
     ]
     for turn in range(1, policy.max_turns + 1):
@@ -277,6 +301,9 @@ def run_llm(client: BaseClient, sandbox: Path, result: WorkflowResult, policy: L
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             result.error = f"model endpoint unreachable: {exc}"
             return
+        usage = reply.get("usage") or {}
+        result.prompt_tokens += int(usage.get("prompt_tokens") or 0)
+        result.completion_tokens += int(usage.get("completion_tokens") or 0)
         message = (reply.get("choices") or [{}])[0].get("message") or {}
         calls = message.get("tool_calls") or []
         messages.append(
@@ -327,7 +354,7 @@ def run_llm(client: BaseClient, sandbox: Path, result: WorkflowResult, policy: L
                     else:
                         payload = {"ok": False, "error": "the substring was not found verbatim"}
                 elif name == "run_tests":
-                    passed, output = run_tests(sandbox)
+                    passed, output = run_tests(sandbox, str(arguments.get("args") or "") or None)
                     result.tests_passed = passed
                     payload = {"passed": passed, "output": output}
                 else:
@@ -338,6 +365,10 @@ def run_llm(client: BaseClient, sandbox: Path, result: WorkflowResult, policy: L
                 {"role": "tool", "tool_call_id": call.get("id"), "content": json.dumps(payload)[:8000]}
             )
             result.transcript.append({"step": name, "turn": turn})
+        # The change is proven as soon as a test run says so. An agent that keeps working after proof is
+        # burning tokens, and a harness that lets it is measuring its patience, not its competence.
+        if result.tests_passed and result.edited:
+            return
     if not result.error and not result.tests_passed:
         result.error = f"no passing run within {policy.max_turns} turns"
 

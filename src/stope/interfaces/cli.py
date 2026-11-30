@@ -841,6 +841,9 @@ def _bench_mcp(args: argparse.Namespace) -> int:
         "workflow_turns": workflow_payload["turns"],
         "workflow_ms": workflow_payload["elapsed_ms"],
         "workflow_policy": workflow_payload["policy"],
+        "workflow_prompt_tokens": workflow_payload.get("prompt_tokens", 0),
+        "workflow_completion_tokens": workflow_payload.get("completion_tokens", 0),
+        "workflow_model": workflow_payload.get("model") or "",
         "sandbox_files": index_stats.indexed,
     }
     assertion, threshold = MILESTONE_GATES.get("M6", ("unspecified", "manual"))
