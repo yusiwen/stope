@@ -1,0 +1,1707 @@
+{
+  "repo": "gin",
+  "root": "/home/yusiwen/.cache/stope/corpora/gin",
+  "count": 20,
+  "kinds": [
+    "behavioural",
+    "crosscut",
+    "error",
+    "symbol"
+  ],
+  "items": [
+    {
+      "id": "g01",
+      "kind": "behavioural",
+      "query": "where does a request enter the engine and get matched to a route",
+      "candidates": [
+        {
+          "cid": "binding/form_mapping_test.go:1019-1035",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1019-1035",
+          "symbol": "TestMappingUsingBindUnmarshalerAndTextUnmarshalerWhenOnlyTextUnmarshalerDefined",
+          "snippet": "// If someone does not specify parser=TextUnmarshaler even when it's defined for the type, gin should ignore the / // UnmarshalText logic and continue…"
+        },
+        {
+          "cid": "gin.go:118-143",
+          "path": "gin.go",
+          "lines": "118-143",
+          "symbol": "Engine",
+          "snippet": "\t// to the corrected path with status code 301 for GET requests and 307 for / \t// all other request methods. / \t// For example /FOO and /..//Foo could…"
+        },
+        {
+          "cid": "context.go:180-188",
+          "path": "context.go",
+          "lines": "180-188",
+          "symbol": "Context.FullPath",
+          "snippet": "// FullPath returns a matched route full path. For not found routes / // returns an empty string. / //"
+        },
+        {
+          "cid": "routes_test.go:908-938",
+          "path": "routes_test.go",
+          "lines": "908-938",
+          "symbol": "TestIssue4818_MethodNotAllowedStillWorks",
+          "snippet": "// TestIssue4818_MethodNotAllowedStillWorks verifies the HandleMethodNotAllowed / // loop still produces a correct 405 with an Allow header after the …"
+        },
+        {
+          "cid": "codec/json/api.go:21-38",
+          "path": "codec/json/api.go",
+          "lines": "21-38",
+          "symbol": "Encoder",
+          "snippet": "// Encoder an interface writes JSON values to an output stream. / type Encoder interface { / \t// SetEscapeHTML specifies whether problematic HTML char…"
+        },
+        {
+          "cid": "gin.go:387-409",
+          "path": "gin.go",
+          "lines": "387-409",
+          "symbol": "Engine.addRoute",
+          "snippet": "func (engine *Engine) addRoute(method, path string, handlers HandlersChain) { / \tassert1(path[0] == '/', \"path must begin with '/'\") / \tassert1(method…"
+        },
+        {
+          "cid": "binding/yaml.go:21-23",
+          "path": "binding/yaml.go",
+          "lines": "21-23",
+          "symbol": "yamlBinding.Bind",
+          "snippet": "func (yamlBinding) Bind(req *http.Request, obj any) error { / \treturn decodeYAML(req.Body, obj) / }"
+        },
+        {
+          "cid": "binding/form_mapping.go:323-359",
+          "path": "binding/form_mapping.go",
+          "lines": "323-359",
+          "symbol": "setWithProperType",
+          "snippet": "func setWithProperType(val string, value reflect.Value, field reflect.StructField, opt setOptions) error { / \t// this if-check is required for parsing…"
+        },
+        {
+          "cid": "gin_test.go:746-779",
+          "path": "gin_test.go",
+          "lines": "746-779",
+          "symbol": "TestEngineHandleContextNoRouteWithGroupMiddleware",
+          "snippet": "func TestEngineHandleContextNoRouteWithGroupMiddleware(t *testing.T) { / \t// Scenario from issue #1848: / \t// - Engine with no global middleware (gin.…"
+        },
+        {
+          "cid": "gin.go:97-117",
+          "path": "gin.go",
+          "lines": "97-117",
+          "symbol": "Engine",
+          "snippet": "// Engine is the framework's instance, it contains the muxer, middleware and configuration settings. / // Create an instance of Engine, by using New()…"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:27-33",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "27-33",
+          "symbol": "Binding",
+          "snippet": "// Binding describes the interface which needs to be implemented for binding the / // data present in the request such as JSON request body, query par…"
+        },
+        {
+          "cid": "gin.go:690-704",
+          "path": "gin.go",
+          "lines": "690-704",
+          "symbol": "Engine.ServeHTTP",
+          "snippet": "// ServeHTTP conforms to the http.Handler interface. / func (engine *Engine) ServeHTTP(w http.ResponseWriter, req *http.Request) { / \tengine.routeTree…"
+        }
+      ]
+    },
+    {
+      "id": "g02",
+      "kind": "behavioural",
+      "query": "how is the middleware chain advanced to the next handler",
+      "candidates": [
+        {
+          "cid": "routes_test.go:716-735",
+          "path": "routes_test.go",
+          "lines": "716-735",
+          "symbol": "TestMiddlewareCalledOnceByRouterStaticFSNotFound",
+          "snippet": "// TestMiddlewareCalledOnceByRouterStaticFSNotFound reproduces the bug reported in issue #1805. / func TestMiddlewareCalledOnceByRouterStaticFSNotFoun…"
+        },
+        {
+          "cid": "context_test.go:3626-3653",
+          "path": "context_test.go",
+          "lines": "3626-3653",
+          "symbol": "TestInterceptedHeader",
+          "snippet": "func TestInterceptedHeader(t *testing.T) { / \tw := httptest.NewRecorder() / \tc, r := CreateTestContext(w)"
+        },
+        {
+          "cid": "gin_test.go:746-779",
+          "path": "gin_test.go",
+          "lines": "746-779",
+          "symbol": "TestEngineHandleContextNoRouteWithGroupMiddleware",
+          "snippet": "func TestEngineHandleContextNoRouteWithGroupMiddleware(t *testing.T) { / \t// Scenario from issue #1848: / \t// - Engine with no global middleware (gin.…"
+        },
+        {
+          "cid": "middleware_test.go:206-227",
+          "path": "middleware_test.go",
+          "lines": "206-227",
+          "symbol": "TestMiddlewareFailHandlersChain",
+          "snippet": "// TestMiddlewareFailHandlersChain - ensure that Fail interrupt used middleware in fifo order as / // as well as Abort / func TestMiddlewareFailHandle…"
+        },
+        {
+          "cid": "gin_test.go:781-814",
+          "path": "gin_test.go",
+          "lines": "781-814",
+          "symbol": "TestEngineHandleContextNoRouteWithEngineMiddleware",
+          "snippet": "func TestEngineHandleContextNoRouteWithEngineMiddleware(t *testing.T) { / \t// When engine middleware exists and NoRoute redirects via HandleContext, /…"
+        },
+        {
+          "cid": "context.go:194-205",
+          "path": "context.go",
+          "lines": "194-205",
+          "symbol": "Context.Next",
+          "snippet": "// Next should be used only inside middleware. / // It executes the pending handlers in the chain inside the calling handler. / // See example in GitH…"
+        },
+        {
+          "cid": "gin.go:57-58",
+          "path": "gin.go",
+          "lines": "57-58",
+          "symbol": "HandlerFunc",
+          "snippet": "// HandlerFunc defines the handler used by gin middleware as return value. / type HandlerFunc func(*Context)"
+        },
+        {
+          "cid": "CHANGELOG.md:80-90",
+          "path": "CHANGELOG.md",
+          "lines": "80-90",
+          "symbol": null,
+          "snippet": "### Bug Fixes / - fix: prevent middleware re-entry issue in HandleContext ([#3987](https://github.com/gin-gonic/gin/pull/3987)) / - fix(binding): prev…"
+        },
+        {
+          "cid": "auth.go:44-68",
+          "path": "auth.go",
+          "lines": "44-68",
+          "symbol": "BasicAuthForRealm",
+          "snippet": "// BasicAuthForRealm returns a Basic HTTP Authorization middleware. It takes as arguments a map[string]string where / // the key is the user name and …"
+        },
+        {
+          "cid": "routergroup_test.go:203-213",
+          "path": "routergroup_test.go",
+          "lines": "203-213",
+          "symbol": "TestRouterGroupCombineHandlersTooManyHandlers",
+          "snippet": "func TestRouterGroupCombineHandlersTooManyHandlers(t *testing.T) { / \tgroup := &RouterGroup{ / \t\tHandlers: make(HandlersChain, MaxHandlers), // Assume…"
+        },
+        {
+          "cid": "middleware_test.go:185-204",
+          "path": "middleware_test.go",
+          "lines": "185-204",
+          "symbol": "TestMiddlewareAbortHandlersChainAndNext",
+          "snippet": "func TestMiddlewareAbortHandlersChainAndNext(t *testing.T) { / \tsignature := \"\" / \trouter := New()"
+        }
+      ]
+    },
+    {
+      "id": "g03",
+      "kind": "behavioural",
+      "query": "where does the engine start listening and serve",
+      "candidates": [
+        {
+          "cid": "gin.go:606-630",
+          "path": "gin.go",
+          "lines": "606-630",
+          "symbol": "Engine.RunUnix",
+          "snippet": "// RunUnix attaches the router to a http.Server and starts listening and serving HTTP requests / // through the specified unix socket (i.e. a file). /…"
+        },
+        {
+          "cid": "gin.go:585-604",
+          "path": "gin.go",
+          "lines": "585-604",
+          "symbol": "Engine.RunTLS",
+          "snippet": "// RunTLS attaches the router to a http.Server and starts listening and serving HTTPS (secure) requests. / // It is a shortcut for http.ListenAndServe…"
+        },
+        {
+          "cid": "gin.go:671-688",
+          "path": "gin.go",
+          "lines": "671-688",
+          "symbol": "Engine.RunListener",
+          "snippet": "// RunListener attaches the router to a http.Server and starts listening and serving HTTP requests / // through the specified net.Listener / func (eng…"
+        },
+        {
+          "cid": "gin.go:655-669",
+          "path": "gin.go",
+          "lines": "655-669",
+          "symbol": "Engine.RunQUIC",
+          "snippet": "// RunQUIC attaches the router to a http.Server and starts listening and serving QUIC requests. / // It is a shortcut for http3.ListenAndServeQUIC(add…"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:49-64",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "49-64",
+          "symbol": "StructValidator",
+          "snippet": "// StructValidator is the minimal interface which needs to be implemented in / // order for it to be used as the validator engine for ensuring the cor…"
+        },
+        {
+          "cid": "routes_test.go:657-690",
+          "path": "routes_test.go",
+          "lines": "657-690",
+          "symbol": "TestRouterNotFound",
+          "snippet": "\t\tc.AbortWithStatus(http.StatusNotFound) / \t\tnotFound = true / \t})"
+        },
+        {
+          "cid": "gin.go:690-704",
+          "path": "gin.go",
+          "lines": "690-704",
+          "symbol": "Engine.ServeHTTP",
+          "snippet": "// ServeHTTP conforms to the http.Handler interface. / func (engine *Engine) ServeHTTP(w http.ResponseWriter, req *http.Request) { / \tengine.routeTree…"
+        },
+        {
+          "cid": "gin.go:1-48",
+          "path": "gin.go",
+          "lines": "1-48",
+          "symbol": null,
+          "snippet": "// Copyright 2014 Manu Martinez-Almeida. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found i…"
+        },
+        {
+          "cid": "binding/form_mapping.go:323-359",
+          "path": "binding/form_mapping.go",
+          "lines": "323-359",
+          "symbol": "setWithProperType",
+          "snippet": "func setWithProperType(val string, value reflect.Value, field reflect.StructField, opt setOptions) error { / \t// this if-check is required for parsing…"
+        },
+        {
+          "cid": "logger_test.go:22-49",
+          "path": "logger_test.go",
+          "lines": "22-49",
+          "symbol": "TestLogger",
+          "snippet": "func TestLogger(t *testing.T) { / \tbuffer := new(strings.Builder) / \trouter := New()"
+        },
+        {
+          "cid": "binding/form_mapping_test.go:1019-1035",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1019-1035",
+          "symbol": "TestMappingUsingBindUnmarshalerAndTextUnmarshalerWhenOnlyTextUnmarshalerDefined",
+          "snippet": "// If someone does not specify parser=TextUnmarshaler even when it's defined for the type, gin should ignore the / // UnmarshalText logic and continue…"
+        },
+        {
+          "cid": "gin.go:560-583",
+          "path": "gin.go",
+          "lines": "560-583",
+          "symbol": "Engine.Run",
+          "snippet": "// Run attaches the router to a http.Server and starts listening and serving HTTP requests. / // It is a shortcut for http.ListenAndServe(addr, router…"
+        }
+      ]
+    },
+    {
+      "id": "g04",
+      "kind": "behavioural",
+      "query": "how is a group prefix applied to its routes",
+      "candidates": [
+        {
+          "cid": "routergroup.go:94-102",
+          "path": "routergroup.go",
+          "lines": "94-102",
+          "symbol": "RouterGroup.Group",
+          "snippet": "// Group creates a new router group. You should add all the routes that have common middlewares or the same path prefix. / // For example, all the rou…"
+        },
+        {
+          "cid": "routergroup_test.go:20-35",
+          "path": "routergroup_test.go",
+          "lines": "20-35",
+          "symbol": "TestRouterGroupBasic",
+          "snippet": "func TestRouterGroupBasic(t *testing.T) { / \trouter := New() / \tgroup := router.Group(\"/hola\", func(c *Context) {})"
+        },
+        {
+          "cid": "routergroup.go:156-159",
+          "path": "routergroup.go",
+          "lines": "156-159",
+          "symbol": "RouterGroup.PUT",
+          "snippet": "// PUT is a shortcut for router.Handle(\"PUT\", path, handlers). / func (group *RouterGroup) PUT(relativePath string, handlers ...HandlerFunc) IRoutes {…"
+        },
+        {
+          "cid": "routergroup.go:74-81",
+          "path": "routergroup.go",
+          "lines": "74-81",
+          "symbol": "RouterGroup",
+          "snippet": "// RouterGroup is used internally to configure router, a RouterGroup is associated with / // a prefix and an array of handlers (middleware). / type Ro…"
+        },
+        {
+          "cid": "routergroup.go:171-178",
+          "path": "routergroup.go",
+          "lines": "171-178",
+          "symbol": "RouterGroup.QUERY",
+          "snippet": "// QUERY is a shortcut for router.Handle(\"QUERY\", path, handlers). / // / // QUERY is the safe and idempotent method defined by RFC 10008 that carries…"
+        },
+        {
+          "cid": "routes_test.go:125-141",
+          "path": "routes_test.go",
+          "lines": "125-141",
+          "symbol": "TestQueryRoutesInterface",
+          "snippet": "// TestQueryRoutesInterface tests that a router reached through IRoutes can / // still register a QUERY route via the IQueryRoutes assertion. / func T…"
+        },
+        {
+          "cid": "codec/json/jsoniter.go:34-36",
+          "path": "codec/json/jsoniter.go",
+          "lines": "34-36",
+          "symbol": "jsoniterApi.MarshalIndent",
+          "snippet": "func (j jsoniterApi) MarshalIndent(v any, prefix, indent string) ([]byte, error) { / \treturn json.MarshalIndent(v, prefix, indent) / }"
+        },
+        {
+          "cid": "routergroup.go:110-115",
+          "path": "routergroup.go",
+          "lines": "110-115",
+          "symbol": "RouterGroup.handle",
+          "snippet": "func (group *RouterGroup) handle(httpMethod, relativePath string, handlers HandlersChain) IRoutes { / \tabsolutePath := group.calculateAbsolutePath(rel…"
+        },
+        {
+          "cid": "codec/json/api.go:12-19",
+          "path": "codec/json/api.go",
+          "lines": "12-19",
+          "symbol": "Core",
+          "snippet": "// Core the api for json codec. / type Core interface { / \tMarshal(v any) ([]byte, error)"
+        },
+        {
+          "cid": "ginS/gins.go:49-53",
+          "path": "ginS/gins.go",
+          "lines": "49-53",
+          "symbol": "Group",
+          "snippet": "// Group creates a new router group. You should add all the routes that have common middlewares or the same path prefix. / // For example, all the rou…"
+        },
+        {
+          "cid": "codec/json/json.go:31-33",
+          "path": "codec/json/json.go",
+          "lines": "31-33",
+          "symbol": "jsonApi.MarshalIndent",
+          "snippet": "func (j jsonApi) MarshalIndent(v any, prefix, indent string) ([]byte, error) { / \treturn json.MarshalIndent(v, prefix, indent) / }"
+        },
+        {
+          "cid": "docs/doc.md:387-399",
+          "path": "docs/doc.md",
+          "lines": "387-399",
+          "symbol": null,
+          "snippet": "### Grouping routes / ```go / func main() {"
+        }
+      ]
+    },
+    {
+      "id": "g05",
+      "kind": "behavioural",
+      "query": "how are route parameters extracted into the context",
+      "candidates": [
+        {
+          "cid": "tree.go:516-560",
+          "path": "tree.go",
+          "lines": "516-560",
+          "symbol": "node.getValue",
+          "snippet": "\t\t\t\t\t\t// Expand slice within preallocated capacity / \t\t\t\t\t\ti := len(*value.params) / \t\t\t\t\t\t*value.params = (*value.params)[:i+1]"
+        },
+        {
+          "cid": "docs/doc.md:215-229",
+          "path": "docs/doc.md",
+          "lines": "215-229",
+          "symbol": null,
+          "snippet": "  router.Run(\":8080\") / } / ```"
+        },
+        {
+          "cid": "context_test.go:873-901",
+          "path": "context_test.go",
+          "lines": "873-901",
+          "symbol": "TestContextInitQueryCache",
+          "snippet": "func TestContextInitQueryCache(t *testing.T) { / \tvalidURL, err := url.Parse(\"https://github.com/gin-gonic/gin/pull/3969?key=value&otherkey=othervalue…"
+        },
+        {
+          "cid": "routes_test.go:90-111",
+          "path": "routes_test.go",
+          "lines": "90-111",
+          "symbol": "TestRouteQuery",
+          "snippet": "// TestRouteQuery tests that a QUERY route is invoked and can read the request / // body, which is the whole point of the method (RFC 10008). / func T…"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:27-33",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "27-33",
+          "symbol": "Binding",
+          "snippet": "// Binding describes the interface which needs to be implemented for binding the / // data present in the request such as JSON request body, query par…"
+        },
+        {
+          "cid": "context_test.go:3602-3614",
+          "path": "context_test.go",
+          "lines": "3602-3614",
+          "symbol": "TestCreateTestContextWithRouteParams",
+          "snippet": "func TestCreateTestContextWithRouteParams(t *testing.T) { / \tw := httptest.NewRecorder() / \tengine := New()"
+        },
+        {
+          "cid": "docs/doc.md:114-118",
+          "path": "docs/doc.md",
+          "lines": "114-118",
+          "symbol": null,
+          "snippet": "## Routing / > Learn how to define routes, handle parameters, and organize endpoints. / ### Using GET, POST, PUT, PATCH, DELETE and OPTIONS"
+        },
+        {
+          "cid": "gin.go:144-168",
+          "path": "gin.go",
+          "lines": "144-168",
+          "symbol": "Engine",
+          "snippet": "\t// UseRawPath if enabled, the url.RawPath will be used to find parameters. / \t// The RawPath is only a hint, EscapedPath() should be use instead. (ht…"
+        },
+        {
+          "cid": "binding/binding.go:29-35",
+          "path": "binding/binding.go",
+          "lines": "29-35",
+          "symbol": "Binding",
+          "snippet": "// Binding describes the interface which needs to be implemented for binding the / // data present in the request such as JSON request body, query par…"
+        },
+        {
+          "cid": "tree.go:22-25",
+          "path": "tree.go",
+          "lines": "22-25",
+          "symbol": "Params",
+          "snippet": "// Params is a Param-slice, as returned by the router. / // The slice is ordered, the first URL parameter is also the first slice value. / // It is th…"
+        },
+        {
+          "cid": "routes_test.go:788-829",
+          "path": "routes_test.go",
+          "lines": "788-829",
+          "symbol": "TestRouteContextHoldsFullPath",
+          "snippet": "func TestRouteContextHoldsFullPath(t *testing.T) { / \trouter := New() / \t// Test routes"
+        },
+        {
+          "cid": "githubapi_test.go:21-24",
+          "path": "githubapi_test.go",
+          "lines": "21-24",
+          "symbol": "route",
+          "snippet": "type route struct { / \tmethod string / \tpath   string"
+        }
+      ]
+    },
+    {
+      "id": "g06",
+      "kind": "behavioural",
+      "query": "how is a json request body bound into a struct",
+      "candidates": [
+        {
+          "cid": "context.go:1245-1255",
+          "path": "context.go",
+          "lines": "1245-1255",
+          "symbol": "Context.JSONP",
+          "snippet": "// JSONP serializes the given struct as JSON into the response body. / // It adds padding to response body to request data from a server residing in a…"
+        },
+        {
+          "cid": "binding/yaml.go:21-23",
+          "path": "binding/yaml.go",
+          "lines": "21-23",
+          "symbol": "yamlBinding.Bind",
+          "snippet": "func (yamlBinding) Bind(req *http.Request, obj any) error { / \treturn decodeYAML(req.Body, obj) / }"
+        },
+        {
+          "cid": "context.go:784-787",
+          "path": "context.go",
+          "lines": "784-787",
+          "symbol": "Context.BindJSON",
+          "snippet": "// BindJSON is a shortcut for c.MustBindWith(obj, binding.JSON). / func (c *Context) BindJSON(obj any) error { / \treturn c.MustBindWith(obj, binding.J…"
+        },
+        {
+          "cid": "binding/form_mapping.go:1-31",
+          "path": "binding/form_mapping.go",
+          "lines": "1-31",
+          "symbol": null,
+          "snippet": "// Copyright 2014 Manu Martinez-Almeida. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found i…"
+        },
+        {
+          "cid": "docs/doc.md:47-66",
+          "path": "docs/doc.md",
+          "lines": "47-66",
+          "symbol": null,
+          "snippet": "  - [Bind form-data request with custom struct](#bind-form-data-request-with-custom-struct) /   - [Try to bind body into different structs](#try-to-bi…"
+        },
+        {
+          "cid": "context.go:1257-1261",
+          "path": "context.go",
+          "lines": "1257-1261",
+          "symbol": "Context.JSON",
+          "snippet": "// JSON serializes the given struct as JSON into the response body. / // It also sets the Content-Type as \"application/json\". / func (c *Context) JSON…"
+        },
+        {
+          "cid": "context_test.go:2775-2823",
+          "path": "context_test.go",
+          "lines": "2775-2823",
+          "symbol": "TestContextShouldBindBodyWithJSON",
+          "snippet": "func TestContextShouldBindBodyWithJSON(t *testing.T) { / \tfor _, tt := range []struct { / \t\tname        string"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:27-33",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "27-33",
+          "symbol": "Binding",
+          "snippet": "// Binding describes the interface which needs to be implemented for binding the / // data present in the request such as JSON request body, query par…"
+        },
+        {
+          "cid": "binding/json.go:33-38",
+          "path": "binding/json.go",
+          "lines": "33-38",
+          "symbol": "jsonBinding.Bind",
+          "snippet": "func (jsonBinding) Bind(req *http.Request, obj any) error { / \tif req == nil || req.Body == nil { / \t\treturn errors.New(\"invalid request\")"
+        },
+        {
+          "cid": "context.go:1238-1243",
+          "path": "context.go",
+          "lines": "1238-1243",
+          "symbol": "Context.SecureJSON",
+          "snippet": "// SecureJSON serializes the given struct as Secure JSON into the response body. / // Default prepends \"while(1);\" to response body if the given struc…"
+        },
+        {
+          "cid": "binding/form_mapping_test.go:444-475",
+          "path": "binding/form_mapping_test.go",
+          "lines": "444-475",
+          "symbol": "TestMappingPtrField",
+          "snippet": "func TestMappingPtrField(t *testing.T) { / \ttype ptrStruct struct { / \t\tKey int64 `json:\"key\"`"
+        },
+        {
+          "cid": "binding/json_test.go:22-29",
+          "path": "binding/json_test.go",
+          "lines": "22-29",
+          "symbol": "TestJSONBindingBindBody",
+          "snippet": "func TestJSONBindingBindBody(t *testing.T) { / \tvar s struct { / \t\tFoo string `json:\"foo\"`"
+        }
+      ]
+    },
+    {
+      "id": "g07",
+      "kind": "behavioural",
+      "query": "how is the validator run after binding",
+      "candidates": [
+        {
+          "cid": "binding/form_mapping_test.go:1-21",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1-21",
+          "symbol": null,
+          "snippet": "// Copyright 2019 Gin Core Team. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found in the LI…"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:49-64",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "49-64",
+          "symbol": "StructValidator",
+          "snippet": "// StructValidator is the minimal interface which needs to be implemented in / // order for it to be used as the validator engine for ensuring the cor…"
+        },
+        {
+          "cid": "binding/default_validator.go:1-15",
+          "path": "binding/default_validator.go",
+          "lines": "1-15",
+          "symbol": null,
+          "snippet": "// Copyright 2017 Manu Martinez-Almeida. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found i…"
+        },
+        {
+          "cid": "binding/form_mapping.go:1-31",
+          "path": "binding/form_mapping.go",
+          "lines": "1-31",
+          "symbol": null,
+          "snippet": "// Copyright 2014 Manu Martinez-Almeida. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found i…"
+        },
+        {
+          "cid": "binding/binding.go:122-127",
+          "path": "binding/binding.go",
+          "lines": "122-127",
+          "symbol": "validate",
+          "snippet": "func validate(obj any) error { / \tif Validator == nil { / \t\treturn nil"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:65-88",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "65-88",
+          "symbol": null,
+          "snippet": "// Validator is the default validator which implements the StructValidator / // interface. It uses https://github.com/go-playground/validator/tree/v10…"
+        },
+        {
+          "cid": "routes_test.go:398-435",
+          "path": "routes_test.go",
+          "lines": "398-435",
+          "symbol": "TestRouteParamsNotEmpty",
+          "snippet": "// TestRouteParamsNotEmpty tests that context parameters will be set / // even if a route with params/wildcards is registered after the context / // i…"
+        },
+        {
+          "cid": "binding/default_validator.go:93-98",
+          "path": "binding/default_validator.go",
+          "lines": "93-98",
+          "symbol": "defaultValidator.lazyinit",
+          "snippet": "func (v *defaultValidator) lazyinit() { / \tv.once.Do(func() { / \t\tv.validate = validator.New()"
+        },
+        {
+          "cid": "binding/yaml.go:1-14",
+          "path": "binding/yaml.go",
+          "lines": "1-14",
+          "symbol": null,
+          "snippet": "// Copyright 2018 Gin Core Team. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found in the LI…"
+        },
+        {
+          "cid": "binding/json_test.go:40-63",
+          "path": "binding/json_test.go",
+          "lines": "40-63",
+          "symbol": "TestCustomJsonCodec",
+          "snippet": "func TestCustomJsonCodec(t *testing.T) { / \t// Restore json encoding configuration after testing / \toldMarshal := json.API"
+        },
+        {
+          "cid": "binding/msgpack_test.go:1-17",
+          "path": "binding/msgpack_test.go",
+          "lines": "1-17",
+          "symbol": null,
+          "snippet": "// Copyright 2019 Gin Core Team. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found in the LI…"
+        },
+        {
+          "cid": "context_test.go:3340-3359",
+          "path": "context_test.go",
+          "lines": "3340-3359",
+          "symbol": "TestRaceParamsContextCopy",
+          "snippet": "func TestRaceParamsContextCopy(t *testing.T) { / \tDefaultWriter = os.Stdout / \trouter := Default()"
+        }
+      ]
+    },
+    {
+      "id": "g08",
+      "kind": "behavioural",
+      "query": "how is content negotiation used to pick a binding",
+      "candidates": [
+        {
+          "cid": "binding/toml.go:21-23",
+          "path": "binding/toml.go",
+          "lines": "21-23",
+          "symbol": "tomlBinding.Bind",
+          "snippet": "func (tomlBinding) Bind(req *http.Request, obj any) error { / \treturn decodeToml(req.Body, obj) / }"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:1-26",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "1-26",
+          "symbol": null,
+          "snippet": "// Copyright 2020 Gin Core Team. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found in the LI…"
+        },
+        {
+          "cid": "context.go:59-95",
+          "path": "context.go",
+          "lines": "59-95",
+          "symbol": "Context",
+          "snippet": "// Context is the most important part of gin. It allows us to pass variables between middleware, / // manage the flow, validate the JSON of a request …"
+        },
+        {
+          "cid": "utils.go:101-109",
+          "path": "utils.go",
+          "lines": "101-109",
+          "symbol": "chooseData",
+          "snippet": "func chooseData(custom, wildcard any) any { / \tif custom != nil { / \t\treturn custom"
+        },
+        {
+          "cid": "context.go:851-863",
+          "path": "context.go",
+          "lines": "851-863",
+          "symbol": "Context.ShouldBind",
+          "snippet": "// ShouldBind checks the Method and Content-Type to select a binding engine automatically, / // Depending on the \"Content-Type\" header different bindi…"
+        },
+        {
+          "cid": "CHANGELOG.md:1-13",
+          "path": "CHANGELOG.md",
+          "lines": "1-13",
+          "symbol": null,
+          "snippet": "# Gin ChangeLog / ## Gin v1.12.0 / ### Features"
+        },
+        {
+          "cid": "context.go:939-943",
+          "path": "context.go",
+          "lines": "939-943",
+          "symbol": "Context.ShouldBindWith",
+          "snippet": "// ShouldBindWith binds the passed struct pointer using the specified binding engine. / // See the binding package. / func (c *Context) ShouldBindWith…"
+        },
+        {
+          "cid": "binding/binding.go:29-35",
+          "path": "binding/binding.go",
+          "lines": "29-35",
+          "symbol": "Binding",
+          "snippet": "// Binding describes the interface which needs to be implemented for binding the / // data present in the request such as JSON request body, query par…"
+        },
+        {
+          "cid": "context.go:770-782",
+          "path": "context.go",
+          "lines": "770-782",
+          "symbol": "Context.Bind",
+          "snippet": "// Bind checks the Method and Content-Type to select a binding engine automatically, / // Depending on the \"Content-Type\" header different bindings ar…"
+        },
+        {
+          "cid": "context.go:1398-1402",
+          "path": "context.go",
+          "lines": "1398-1402",
+          "symbol": null,
+          "snippet": "/************************************/ / /******** CONTENT NEGOTIATION *******/ / /************************************/"
+        },
+        {
+          "cid": "binding/query.go:15-21",
+          "path": "binding/query.go",
+          "lines": "15-21",
+          "symbol": "queryBinding.Bind",
+          "snippet": "func (queryBinding) Bind(req *http.Request, obj any) error { / \tvalues := req.URL.Query() / \tif err := mapForm(obj, values); err != nil {"
+        },
+        {
+          "cid": "binding/binding_test.go:381-400",
+          "path": "binding/binding_test.go",
+          "lines": "381-400",
+          "symbol": "TestBindingFormStringSliceMap",
+          "snippet": "func TestBindingFormStringSliceMap(t *testing.T) { / \tobj := make(map[string][]string) / \treq := requestWithBody(http.MethodPost, \"/\", \"foo=something&…"
+        }
+      ]
+    },
+    {
+      "id": "g09",
+      "kind": "behavioural",
+      "query": "how is a redirect issued from a handler",
+      "candidates": [
+        {
+          "cid": "render/redirect.go:12-17",
+          "path": "render/redirect.go",
+          "lines": "12-17",
+          "symbol": "Redirect",
+          "snippet": "// Redirect contains the http request reference and redirects status code and location. / type Redirect struct { / \tCode     int"
+        },
+        {
+          "cid": "context.go:1312-1319",
+          "path": "context.go",
+          "lines": "1312-1319",
+          "symbol": "Context.Redirect",
+          "snippet": "// Redirect returns an HTTP redirect to the specific location. / func (c *Context) Redirect(code int, location string) { / \tc.Render(-1, render.Redire…"
+        },
+        {
+          "cid": "binding/form_mapping.go:182-186",
+          "path": "binding/form_mapping.go",
+          "lines": "182-186",
+          "symbol": "BindUnmarshaler",
+          "snippet": "// BindUnmarshaler is the interface used to wrap the UnmarshalParam method. / type BindUnmarshaler interface { / \t// UnmarshalParam decodes and assign…"
+        },
+        {
+          "cid": "binding/binding_test.go:658-678",
+          "path": "binding/binding_test.go",
+          "lines": "658-678",
+          "symbol": "TestBindingFormFilesMultipart",
+          "snippet": "func TestBindingFormFilesMultipart(t *testing.T) { / \treq := createFormFilesMultipartRequest(t) / \tvar obj FooBarFileStruct"
+        },
+        {
+          "cid": "src/requests/sessions.py:134-152",
+          "path": "src/requests/sessions.py",
+          "lines": "134-152",
+          "symbol": "SessionRedirectMixin.get_redirect_target",
+          "snippet": "    def get_redirect_target(self, resp: Response) -> str | None: /         \"\"\"Receives a Response. Returns a redirect URI or ``None``\"\"\" /         # D…"
+        },
+        {
+          "cid": "binding/binding_nomsgpack.go:35-40",
+          "path": "binding/binding_nomsgpack.go",
+          "lines": "35-40",
+          "symbol": "BindingBody",
+          "snippet": "// BindingBody adds BindBody method to Binding. BindBody is similar with Bind, / // but it reads the body from supplied bytes instead of req.Body. / t…"
+        },
+        {
+          "cid": "src/requests/models.py:876-881",
+          "path": "src/requests/models.py",
+          "lines": "876-881",
+          "symbol": "Response.is_redirect",
+          "snippet": "    @property /     def is_redirect(self) -> bool: /         \"\"\"True if this Response is a well-formed HTTP redirect that could have"
+        },
+        {
+          "cid": "docs/doc.md:417-423",
+          "path": "docs/doc.md",
+          "lines": "417-423",
+          "symbol": null,
+          "snippet": "```go / r.GET(\"/test\", func(c *gin.Context) { /   c.Redirect(http.StatusMovedPermanently, \"http://www.google.com/\")"
+        },
+        {
+          "cid": "tests/test_requests.py:2286-2312",
+          "path": "tests/test_requests.py",
+          "lines": "2286-2312",
+          "symbol": "TestRequests.test_custom_redirect_mixin",
+          "snippet": "    def test_custom_redirect_mixin(self, httpbin): /         \"\"\"Tests a custom mixin to overwrite ``get_redirect_target``. /         Ensures a subclas…"
+        },
+        {
+          "cid": "CHANGELOG.md:392-404",
+          "path": "CHANGELOG.md",
+          "lines": "392-404",
+          "symbol": null,
+          "snippet": "### ENHANCEMENTS / - Support params and exact routes without creating conflicts ([#2663](https://github.com/gin-gonic/gin/pull/2663)) / - chore: impro…"
+        },
+        {
+          "cid": "src/requests/auth.py:268-271",
+          "path": "src/requests/auth.py",
+          "lines": "268-271",
+          "symbol": "HTTPDigestAuth.handle_redirect",
+          "snippet": "    def handle_redirect(self, r: Response, **kwargs: Any) -> None: /         \"\"\"Reset num_401_calls counter on redirects.\"\"\" /         if r.is_redirec…"
+        },
+        {
+          "cid": "context_test.go:1767-1780",
+          "path": "context_test.go",
+          "lines": "1767-1780",
+          "symbol": "TestContextRenderRedirectWithRelativePath",
+          "snippet": "// TODO / func TestContextRenderRedirectWithRelativePath(t *testing.T) { / \tw := httptest.NewRecorder()"
+        }
+      ]
+    },
+    {
+      "id": "g10",
+      "kind": "behavioural",
+      "query": "where are response headers written for a render",
+      "candidates": [
+        {
+          "cid": "context.go:1200-1215",
+          "path": "context.go",
+          "lines": "1200-1215",
+          "symbol": "Context.Render",
+          "snippet": "// Render writes the response headers and calls render.Render to render data. / func (c *Context) Render(code int, r render.Render) { / \tc.Status(code…"
+        },
+        {
+          "cid": "benchmarks_test.go:124-126",
+          "path": "benchmarks_test.go",
+          "lines": "124-126",
+          "symbol": "mockWriter",
+          "snippet": "type mockWriter struct { / \theaders http.Header / }"
+        },
+        {
+          "cid": "render/render.go:9-15",
+          "path": "render/render.go",
+          "lines": "9-15",
+          "symbol": "Render",
+          "snippet": "// Render interface is to be implemented by JSON, XML, HTML, YAML and so on. / type Render interface { / \t// Render writes data with custom ContentTyp…"
+        },
+        {
+          "cid": "gin.go:767-789",
+          "path": "gin.go",
+          "lines": "767-789",
+          "symbol": "Engine.handleHTTPRequest",
+          "snippet": "\tif engine.HandleMethodNotAllowed && len(t) > 0 { / \t\t// According to RFC 7231 section 6.5.5, MUST generate an Allow header field in response / \t\t// c…"
+        },
+        {
+          "cid": "binding/form_mapping.go:323-359",
+          "path": "binding/form_mapping.go",
+          "lines": "323-359",
+          "symbol": "setWithProperType",
+          "snippet": "func setWithProperType(val string, value reflect.Value, field reflect.StructField, opt setOptions) error { / \t// this if-check is required for parsing…"
+        },
+        {
+          "cid": "logger_test.go:22-49",
+          "path": "logger_test.go",
+          "lines": "22-49",
+          "symbol": "TestLogger",
+          "snippet": "func TestLogger(t *testing.T) { / \tbuffer := new(strings.Builder) / \trouter := New()"
+        },
+        {
+          "cid": "README.md:26-29",
+          "path": "README.md",
+          "lines": "26-29",
+          "symbol": null,
+          "snippet": "- Building high-throughput REST APIs / - Developing microservices that need to handle many concurrent requests / - Creating web applications that requ…"
+        },
+        {
+          "cid": "routes_test.go:657-690",
+          "path": "routes_test.go",
+          "lines": "657-690",
+          "symbol": "TestRouterNotFound",
+          "snippet": "\t\tc.AbortWithStatus(http.StatusNotFound) / \t\tnotFound = true / \t})"
+        },
+        {
+          "cid": "render/html.go:91-102",
+          "path": "render/html.go",
+          "lines": "91-102",
+          "symbol": "HTML.Render",
+          "snippet": "// Render (HTML) executes template and writes its result with custom ContentType for response. / func (r HTML) Render(w http.ResponseWriter) error { /…"
+        },
+        {
+          "cid": "render/json.go:56-59",
+          "path": "render/json.go",
+          "lines": "56-59",
+          "symbol": "JSON.Render",
+          "snippet": "// Render (JSON) writes data with custom ContentType. / func (r JSON) Render(w http.ResponseWriter) error { / \treturn WriteJSON(w, r.Data)"
+        },
+        {
+          "cid": "render/reader.go:40-48",
+          "path": "render/reader.go",
+          "lines": "40-48",
+          "symbol": "Reader.writeHeaders",
+          "snippet": "// writeHeaders writes headers from r.Headers into response. / func (r Reader) writeHeaders(w http.ResponseWriter) { / \theader := w.Header()"
+        },
+        {
+          "cid": "render/reader.go:21-33",
+          "path": "render/reader.go",
+          "lines": "21-33",
+          "symbol": "Reader.Render",
+          "snippet": "// Render (Reader) writes data with custom ContentType and headers. / func (r Reader) Render(w http.ResponseWriter) (err error) { / \tr.WriteContentTyp…"
+        }
+      ]
+    },
+    {
+      "id": "g11",
+      "kind": "behavioural",
+      "query": "how does the recovery middleware catch a panic",
+      "candidates": [
+        {
+          "cid": "recovery_test.go:50-76",
+          "path": "recovery_test.go",
+          "lines": "50-76",
+          "symbol": "TestPanicInHandler",
+          "snippet": "// TestPanicInHandler assert that panic has been recovered. / func TestPanicInHandler(t *testing.T) { / \tbuffer := new(strings.Builder)"
+        },
+        {
+          "cid": "gin.go:57-58",
+          "path": "gin.go",
+          "lines": "57-58",
+          "symbol": "HandlerFunc",
+          "snippet": "// HandlerFunc defines the handler used by gin middleware as return value. / type HandlerFunc func(*Context)"
+        },
+        {
+          "cid": "routes_test.go:908-938",
+          "path": "routes_test.go",
+          "lines": "908-938",
+          "symbol": "TestIssue4818_MethodNotAllowedStillWorks",
+          "snippet": "// TestIssue4818_MethodNotAllowedStillWorks verifies the HandleMethodNotAllowed / // loop still produces a correct 405 with an Allow header after the …"
+        },
+        {
+          "cid": "recovery_test.go:19-48",
+          "path": "recovery_test.go",
+          "lines": "19-48",
+          "symbol": "TestPanicClean",
+          "snippet": "func TestPanicClean(t *testing.T) { / \tbuffer := new(strings.Builder) / \trouter := New()"
+        },
+        {
+          "cid": "recovery.go:44-50",
+          "path": "recovery.go",
+          "lines": "44-50",
+          "symbol": "RecoveryWithWriter",
+          "snippet": "// RecoveryWithWriter returns a middleware for a given writer that recovers from any panics and writes a 500 if there was one. / func RecoveryWithWrit…"
+        },
+        {
+          "cid": "routergroup_test.go:203-213",
+          "path": "routergroup_test.go",
+          "lines": "203-213",
+          "symbol": "TestRouterGroupCombineHandlersTooManyHandlers",
+          "snippet": "func TestRouterGroupCombineHandlersTooManyHandlers(t *testing.T) { / \tgroup := &RouterGroup{ / \t\tHandlers: make(HandlersChain, MaxHandlers), // Assume…"
+        },
+        {
+          "cid": "recovery.go:52-80",
+          "path": "recovery.go",
+          "lines": "52-80",
+          "symbol": "CustomRecoveryWithWriter",
+          "snippet": "// CustomRecoveryWithWriter returns a middleware for a given writer that recovers from any panics and calls the provided handle func to handle it. / f…"
+        },
+        {
+          "cid": "test_helpers.go:13-23",
+          "path": "test_helpers.go",
+          "lines": "13-23",
+          "symbol": "CreateTestContext",
+          "snippet": "// CreateTestContext returns a fresh Engine and a Context associated with it. / // This is useful for tests that need to set up a new Gin engine insta…"
+        },
+        {
+          "cid": "binding/form_mapping.go:199-211",
+          "path": "binding/form_mapping.go",
+          "lines": "199-211",
+          "symbol": "trySetUsingParser",
+          "snippet": "// trySetUsingParser tries to set a custom type value based on the presence of the \"parser\" tag on the field. / // If the parser tag does not exist or…"
+        },
+        {
+          "cid": "benchmarks_test.go:20-25",
+          "path": "benchmarks_test.go",
+          "lines": "20-25",
+          "symbol": "BenchmarkRecoveryMiddleware",
+          "snippet": "func BenchmarkRecoveryMiddleware(B *testing.B) { / \trouter := New() / \trouter.Use(Recovery())"
+        },
+        {
+          "cid": "binding/form_mapping_test.go:1019-1035",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1019-1035",
+          "symbol": "TestMappingUsingBindUnmarshalerAndTextUnmarshalerWhenOnlyTextUnmarshalerDefined",
+          "snippet": "// If someone does not specify parser=TextUnmarshaler even when it's defined for the type, gin should ignore the / // UnmarshalText logic and continue…"
+        },
+        {
+          "cid": "docs/doc.md:474-478",
+          "path": "docs/doc.md",
+          "lines": "474-478",
+          "symbol": null,
+          "snippet": "  // Recovery middleware recovers from any panics and writes a 500 if there was one. /   r.Use(gin.Recovery()) /   // Per route middleware, you can ad…"
+        }
+      ]
+    },
+    {
+      "id": "g12",
+      "kind": "behavioural",
+      "query": "how are error accumulators merged into the context",
+      "candidates": [
+        {
+          "cid": "context.go:256-277",
+          "path": "context.go",
+          "lines": "256-277",
+          "symbol": "Context.Error",
+          "snippet": "// Error attaches an error to the current context. The error is pushed to a list of errors. / // It's a good idea to call Error for each error that oc…"
+        },
+        {
+          "cid": "CHANGELOG.md:754-769",
+          "path": "CHANGELOG.md",
+          "lines": "754-769",
+          "symbol": null,
+          "snippet": "## Gin 0.3 (Jul 18, 2014) / - [PERFORMANCE] Normal log and error log are printed in the same call. / - [PERFORMANCE] Improve performance of NoRouter()"
+        },
+        {
+          "cid": "context.go:251-255",
+          "path": "context.go",
+          "lines": "251-255",
+          "symbol": null,
+          "snippet": "/************************************/ / /********* ERROR MANAGEMENT *********/ / /************************************/"
+        },
+        {
+          "cid": "binding/form_mapping.go:32-34",
+          "path": "binding/form_mapping.go",
+          "lines": "32-34",
+          "symbol": "mapURI",
+          "snippet": "func mapURI(ptr any, m map[string][]string) error { / \treturn mapFormByTag(ptr, m, \"uri\") / }"
+        },
+        {
+          "cid": "binding/yaml.go:21-23",
+          "path": "binding/yaml.go",
+          "lines": "21-23",
+          "symbol": "yamlBinding.Bind",
+          "snippet": "func (yamlBinding) Bind(req *http.Request, obj any) error { / \treturn decodeYAML(req.Body, obj) / }"
+        },
+        {
+          "cid": "context_test.go:674-680",
+          "path": "context_test.go",
+          "lines": "674-680",
+          "symbol": "TestContextGetErrorSlice",
+          "snippet": "func TestContextGetErrorSlice(t *testing.T) { / \tc, _ := CreateTestContext(httptest.NewRecorder()) / \tkey := \"error-slice\""
+        },
+        {
+          "cid": "src/requests/sessions.py:76-105",
+          "path": "src/requests/sessions.py",
+          "lines": "76-105",
+          "symbol": "merge_setting",
+          "snippet": "def merge_setting( /     request_setting: Any, session_setting: Any, dict_class: type = OrderedDict / ) -> Any:"
+        },
+        {
+          "cid": "context.go:244-250",
+          "path": "context.go",
+          "lines": "244-250",
+          "symbol": "Context.AbortWithError",
+          "snippet": "// AbortWithError calls `AbortWithStatus()` and `Error()` internally. / // This method stops the chain, writes the status code and pushes the specifie…"
+        }
+      ]
+    },
+    {
+      "id": "g13",
+      "kind": "behavioural",
+      "query": "how is the trusted proxy list parsed",
+      "candidates": [
+        {
+          "cid": "gin.go:479-482",
+          "path": "gin.go",
+          "lines": "479-482",
+          "symbol": "Engine.isUnsafeTrustedProxies",
+          "snippet": "// isUnsafeTrustedProxies checks if Engine.trustedCIDRs contains all IPs, it's not safe if it has (returns true) / func (engine *Engine) isUnsafeTrust…"
+        },
+        {
+          "cid": "context_test.go:1276-1291",
+          "path": "context_test.go",
+          "lines": "1276-1291",
+          "symbol": "TestContextClientIPWithMultipleHeaders",
+          "snippet": "func TestContextClientIPWithMultipleHeaders(t *testing.T) { / \tc, _ := CreateTestContext(httptest.NewRecorder()) / \tc.Request, _ = http.NewRequest(htt…"
+        },
+        {
+          "cid": "CHANGELOG.md:236-239",
+          "path": "CHANGELOG.md",
+          "lines": "236-239",
+          "symbol": null,
+          "snippet": "### DOCS / - docs: changed documentation link for trusted proxies [#3575](https://github.com/gin-gonic/gin/pull/3575) / - chore: improve linting, test…"
+        },
+        {
+          "cid": "fs.go:38-50",
+          "path": "fs.go",
+          "lines": "38-50",
+          "symbol": "Dir",
+          "snippet": "// Dir returns an http.FileSystem that can be used by http.FileServer(). / // It is used internally in router.Static(). / // if listDirectory == true,…"
+        },
+        {
+          "cid": "src/requests/adapters.py:539-553",
+          "path": "src/requests/adapters.py",
+          "lines": "539-553",
+          "symbol": "HTTPAdapter.get_connection",
+          "snippet": "            proxy_url = parse_url(proxy) /             if not proxy_url.host: /                 raise InvalidProxyURL("
+        },
+        {
+          "cid": "render/html.go:35-43",
+          "path": "render/html.go",
+          "lines": "35-43",
+          "symbol": "HTMLDebug",
+          "snippet": "// HTMLDebug contains template delims and pattern and function with file list. / type HTMLDebug struct { / \tFiles      []string"
+        },
+        {
+          "cid": "gin.go:484-489",
+          "path": "gin.go",
+          "lines": "484-489",
+          "symbol": "Engine.parseTrustedProxies",
+          "snippet": "// parseTrustedProxies parse Engine.trustedProxies to Engine.trustedCIDRs / func (engine *Engine) parseTrustedProxies() error { / \ttrustedCIDRs, err :…"
+        },
+        {
+          "cid": "gin.go:144-168",
+          "path": "gin.go",
+          "lines": "144-168",
+          "symbol": "Engine",
+          "snippet": "\t// UseRawPath if enabled, the url.RawPath will be used to find parameters. / \t// The RawPath is only a hint, EscapedPath() should be use instead. (ht…"
+        },
+        {
+          "cid": "docs/user/advanced.rst:647-655",
+          "path": "docs/user/advanced.rst",
+          "lines": "647-655",
+          "symbol": null,
+          "snippet": ":: /     proxies = {'http://10.20.1.128': 'http://10.10.1.10:5323'} / Note that proxy URLs must include the scheme."
+        },
+        {
+          "cid": "gin.go:491-502",
+          "path": "gin.go",
+          "lines": "491-502",
+          "symbol": "Engine.isTrustedProxy",
+          "snippet": "// isTrustedProxy will check whether the IP address is included in the trusted list according to Engine.trustedCIDRs / func (engine *Engine) isTrusted…"
+        },
+        {
+          "cid": "context.go:1018-1046",
+          "path": "context.go",
+          "lines": "1018-1046",
+          "symbol": "Context.ClientIP",
+          "snippet": "\t// If gin is listening a unix socket, always trust it. / \tlocalAddr, ok := c.Request.Context().Value(http.LocalAddrContextKey).(net.Addr) / \tif ok &&…"
+        },
+        {
+          "cid": "gin.go:466-477",
+          "path": "gin.go",
+          "lines": "466-477",
+          "symbol": "Engine.SetTrustedProxies",
+          "snippet": "// SetTrustedProxies set a list of network origins (IPv4 addresses, / // IPv4 CIDRs, IPv6 addresses or IPv6 CIDRs) from which to trust / // request's …"
+        }
+      ]
+    },
+    {
+      "id": "g14",
+      "kind": "behavioural",
+      "query": "where does the client ip come from when proxies are trusted",
+      "candidates": [
+        {
+          "cid": "binding/form_mapping_test.go:1019-1035",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1019-1035",
+          "symbol": "TestMappingUsingBindUnmarshalerAndTextUnmarshalerWhenOnlyTextUnmarshalerDefined",
+          "snippet": "// If someone does not specify parser=TextUnmarshaler even when it's defined for the type, gin should ignore the / // UnmarshalText logic and continue…"
+        },
+        {
+          "cid": "gin.go:479-482",
+          "path": "gin.go",
+          "lines": "479-482",
+          "symbol": "Engine.isUnsafeTrustedProxies",
+          "snippet": "// isUnsafeTrustedProxies checks if Engine.trustedCIDRs contains all IPs, it's not safe if it has (returns true) / func (engine *Engine) isUnsafeTrust…"
+        },
+        {
+          "cid": "recovery_test.go:97-130",
+          "path": "recovery_test.go",
+          "lines": "97-130",
+          "symbol": "TestPanicWithBrokenPipe",
+          "snippet": "// TestPanicWithBrokenPipe asserts that recovery specifically handles / // writing responses to broken pipes / func TestPanicWithBrokenPipe(t *testing…"
+        },
+        {
+          "cid": "gin.go:484-489",
+          "path": "gin.go",
+          "lines": "484-489",
+          "symbol": "Engine.parseTrustedProxies",
+          "snippet": "// parseTrustedProxies parse Engine.trustedProxies to Engine.trustedCIDRs / func (engine *Engine) parseTrustedProxies() error { / \ttrustedCIDRs, err :…"
+        },
+        {
+          "cid": "routes_test.go:657-690",
+          "path": "routes_test.go",
+          "lines": "657-690",
+          "symbol": "TestRouterNotFound",
+          "snippet": "\t\tc.AbortWithStatus(http.StatusNotFound) / \t\tnotFound = true / \t})"
+        },
+        {
+          "cid": "context.go:992-1017",
+          "path": "context.go",
+          "lines": "992-1017",
+          "symbol": "Context.ClientIP",
+          "snippet": "// ClientIP implements one best effort algorithm to return the real client IP. / // It calls c.RemoteIP() under the hood, to check if the remote IP is…"
+        },
+        {
+          "cid": "CHANGELOG.md:307-319",
+          "path": "CHANGELOG.md",
+          "lines": "307-319",
+          "symbol": null,
+          "snippet": "### ENHANCEMENTS / - Use Header() instead of deprecated HeaderMap [#2694](https://github.com/gin-gonic/gin/pull/2694) / - RouterGroup.Handle regular m…"
+        },
+        {
+          "cid": "logger_test.go:22-49",
+          "path": "logger_test.go",
+          "lines": "22-49",
+          "symbol": "TestLogger",
+          "snippet": "func TestLogger(t *testing.T) { / \tbuffer := new(strings.Builder) / \trouter := New()"
+        },
+        {
+          "cid": "context.go:1018-1046",
+          "path": "context.go",
+          "lines": "1018-1046",
+          "symbol": "Context.ClientIP",
+          "snippet": "\t// If gin is listening a unix socket, always trust it. / \tlocalAddr, ok := c.Request.Context().Value(http.LocalAddrContextKey).(net.Addr) / \tif ok &&…"
+        },
+        {
+          "cid": "gin.go:466-477",
+          "path": "gin.go",
+          "lines": "466-477",
+          "symbol": "Engine.SetTrustedProxies",
+          "snippet": "// SetTrustedProxies set a list of network origins (IPv4 addresses, / // IPv4 CIDRs, IPv6 addresses or IPv6 CIDRs) from which to trust / // request's …"
+        },
+        {
+          "cid": "docs/doc.md:2591-2594",
+          "path": "docs/doc.md",
+          "lines": "2591-2594",
+          "symbol": null,
+          "snippet": "Use function `SetTrustedProxies()` on your `gin.Engine` to specify network addresses / or network CIDRs from where clients which their request headers…"
+        },
+        {
+          "cid": "binding/form_mapping.go:323-359",
+          "path": "binding/form_mapping.go",
+          "lines": "323-359",
+          "symbol": "setWithProperType",
+          "snippet": "func setWithProperType(val string, value reflect.Value, field reflect.StructField, opt setOptions) error { / \t// this if-check is required for parsing…"
+        }
+      ]
+    },
+    {
+      "id": "g15",
+      "kind": "crosscut",
+      "query": "how is a logger plugged into the engine",
+      "candidates": [
+        {
+          "cid": "logger.go:222-226",
+          "path": "logger.go",
+          "lines": "222-226",
+          "symbol": "Logger",
+          "snippet": "// Logger instances a Logger middleware that will write the logs to gin.DefaultWriter. / // By default, gin.DefaultWriter = os.Stdout. / func Logger()…"
+        },
+        {
+          "cid": "logger.go:235-242",
+          "path": "logger.go",
+          "lines": "235-242",
+          "symbol": "LoggerWithWriter",
+          "snippet": "// LoggerWithWriter instance a Logger middleware with the specified writer buffer. / // Example: os.Stdout, a file opened in write mode, a socket... /…"
+        },
+        {
+          "cid": "debug_test.go:108-115",
+          "path": "debug_test.go",
+          "lines": "108-115",
+          "symbol": "TestDebugPrintWARNINGDefault",
+          "snippet": "func TestDebugPrintWARNINGDefault(t *testing.T) { / \tre := captureOutput(t, func() { / \t\tSetMode(DebugMode)"
+        },
+        {
+          "cid": "gin.go:360-368",
+          "path": "gin.go",
+          "lines": "360-368",
+          "symbol": "Engine.Use",
+          "snippet": "// Use attaches a global middleware to the router. i.e. the middleware attached through Use() will be / // included in the handlers chain for every si…"
+        },
+        {
+          "cid": "CHANGELOG.md:92-100",
+          "path": "CHANGELOG.md",
+          "lines": "92-100",
+          "symbol": null,
+          "snippet": "### Build process updates / CI / - ci: integrate Trivy vulnerability scanning into CI workflow ([#4359](https://github.com/gin-gonic/gin/pull/4359)) /…"
+        },
+        {
+          "cid": "docs/doc.md:120-124",
+          "path": "docs/doc.md",
+          "lines": "120-124",
+          "symbol": null,
+          "snippet": "```go / func main() { /   // Creates a gin router with default middleware:"
+        },
+        {
+          "cid": "binding/default_validator.go:23-42",
+          "path": "binding/default_validator.go",
+          "lines": "23-42",
+          "symbol": "SliceValidationError.Error",
+          "snippet": "// Error concatenates all error elements in SliceValidationError into a single string separated by \\n. / func (err SliceValidationError) Error() strin…"
+        },
+        {
+          "cid": "gin.go:249-255",
+          "path": "gin.go",
+          "lines": "249-255",
+          "symbol": "Default",
+          "snippet": "// Default returns an Engine instance with the Logger and Recovery middleware already attached. / func Default(opts ...OptionFunc) *Engine { / \tdebugP…"
+        },
+        {
+          "cid": "binding/json.go:1-26",
+          "path": "binding/json.go",
+          "lines": "1-26",
+          "symbol": null,
+          "snippet": "// Copyright 2014 Manu Martinez-Almeida. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found i…"
+        },
+        {
+          "cid": "logger.go:228-233",
+          "path": "logger.go",
+          "lines": "228-233",
+          "symbol": "LoggerWithFormatter",
+          "snippet": "// LoggerWithFormatter instance a Logger middleware with the specified log format function. / func LoggerWithFormatter(f LogFormatter) HandlerFunc { /…"
+        },
+        {
+          "cid": "logger.go:38-59",
+          "path": "logger.go",
+          "lines": "38-59",
+          "symbol": "LoggerConfig",
+          "snippet": "// LoggerConfig defines the config for Logger middleware. / type LoggerConfig struct { / \t// Optional. Default value is gin.defaultLogFormatter"
+        },
+        {
+          "cid": "logger.go:244-299",
+          "path": "logger.go",
+          "lines": "244-299",
+          "symbol": "LoggerWithConfig",
+          "snippet": "// LoggerWithConfig instance a Logger middleware with config. / func LoggerWithConfig(conf LoggerConfig) HandlerFunc { / \tformatter := conf.Formatter"
+        }
+      ]
+    },
+    {
+      "id": "g16",
+      "kind": "symbol",
+      "query": "Context.Abort",
+      "candidates": [
+        {
+          "cid": "context.go:236-242",
+          "path": "context.go",
+          "lines": "236-242",
+          "symbol": "Context.AbortWithStatusJSON",
+          "snippet": "// AbortWithStatusJSON calls `Abort()` and then `JSON` internally. / // This method stops the chain, writes the status code and return a JSON body. / …"
+        },
+        {
+          "cid": "context.go:244-250",
+          "path": "context.go",
+          "lines": "244-250",
+          "symbol": "Context.AbortWithError",
+          "snippet": "// AbortWithError calls `AbortWithStatus()` and `Error()` internally. / // This method stops the chain, writes the status code and pushes the specifie…"
+        },
+        {
+          "cid": "logger_test.go:376-401",
+          "path": "logger_test.go",
+          "lines": "376-401",
+          "symbol": "TestErrorLogger",
+          "snippet": "func TestErrorLogger(t *testing.T) { / \trouter := New() / \trouter.Use(ErrorLogger())"
+        },
+        {
+          "cid": "context_test.go:2151-2160",
+          "path": "context_test.go",
+          "lines": "2151-2160",
+          "symbol": "TestContextAbortWithError",
+          "snippet": "func TestContextAbortWithError(t *testing.T) { / \tw := httptest.NewRecorder() / \tc, _ := CreateTestContext(w)"
+        },
+        {
+          "cid": "context.go:212-218",
+          "path": "context.go",
+          "lines": "212-218",
+          "symbol": "Context.Abort",
+          "snippet": "// Abort prevents pending handlers from being called. Note that this will not stop the current handler. / // Let's say you have an authorization middl…"
+        },
+        {
+          "cid": "errors.go:17-30",
+          "path": "errors.go",
+          "lines": "17-30",
+          "symbol": null,
+          "snippet": "const ( / \t// ErrorTypeBind is used when Context.Bind() fails. / \tErrorTypeBind ErrorType = 1 << 63"
+        },
+        {
+          "cid": "recovery_test.go:78-90",
+          "path": "recovery_test.go",
+          "lines": "78-90",
+          "symbol": "TestPanicWithAbort",
+          "snippet": "// TestPanicWithAbort assert that panic has been recovered even if context.Abort was used. / func TestPanicWithAbort(t *testing.T) { / \trouter := New(…"
+        },
+        {
+          "cid": "context.go:220-226",
+          "path": "context.go",
+          "lines": "220-226",
+          "symbol": "Context.AbortWithStatus",
+          "snippet": "// AbortWithStatus calls `Abort()` and writes the headers with the specified status code. / // For example, a failed attempt to authenticate a request…"
+        },
+        {
+          "cid": "context.go:228-234",
+          "path": "context.go",
+          "lines": "228-234",
+          "symbol": "Context.AbortWithStatusPureJSON",
+          "snippet": "// AbortWithStatusPureJSON calls `Abort()` and then `PureJSON` internally. / // This method stops the chain, writes the status code and return a JSON …"
+        },
+        {
+          "cid": "benchmarks_test.go:14-18",
+          "path": "benchmarks_test.go",
+          "lines": "14-18",
+          "symbol": "BenchmarkOneRoute",
+          "snippet": "func BenchmarkOneRoute(B *testing.B) { / \trouter := New() / \trouter.GET(\"/ping\", func(c *Context) {})"
+        }
+      ]
+    },
+    {
+      "id": "g17",
+      "kind": "symbol",
+      "query": "ctxParamSkips",
+      "candidates": [
+        {
+          "cid": "binding/form_mapping_test.go:1037-1037",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1037-1037",
+          "symbol": "customHexUnmarshalParamAndUnmarshalText",
+          "snippet": "type customHexUnmarshalParamAndUnmarshalText int"
+        },
+        {
+          "cid": "docs/doc.md:1168-1171",
+          "path": "docs/doc.md",
+          "lines": "1168-1171",
+          "symbol": null,
+          "snippet": "```sh / curl -X POST http://localhost:8080/person / {\"Name\":\"William\",\"Age\":10,\"Friends\":[\"Will\",\"Bill\"],\"Addresses\":[\"foo\",\"bar\"],\"LapTimes\":[1,2,3]}"
+        },
+        {
+          "cid": "docs/doc.md:287-291",
+          "path": "docs/doc.md",
+          "lines": "287-291",
+          "symbol": null,
+          "snippet": "### Map as querystring or postform parameters / ```sh / POST /post?ids[a]=1234&ids[b]=hello HTTP/1.1"
+        },
+        {
+          "cid": "binding/form_mapping_test.go:518-526",
+          "path": "binding/form_mapping_test.go",
+          "lines": "518-526",
+          "symbol": "TestMappingCustomUnmarshalParamHexWithURITag",
+          "snippet": "func TestMappingCustomUnmarshalParamHexWithURITag(t *testing.T) { / \tvar s struct { / \t\tFoo customUnmarshalParamHex `uri:\"foo\"`"
+        },
+        {
+          "cid": "src/requests/_types.py:80-116",
+          "path": "src/requests/_types.py",
+          "lines": "80-116",
+          "symbol": null,
+          "snippet": "    # Type aliases for core API concepts (ordered by request() signature) /     UriType: TypeAlias = str | bytes /     _ParamsMappingKeyType: TypeAlia…"
+        },
+        {
+          "cid": "context.go:503-514",
+          "path": "context.go",
+          "lines": "503-514",
+          "symbol": "Context.Param",
+          "snippet": "// Param returns the value of the URL param. / // It is a shortcut for c.Params.ByName(key) / //"
+        },
+        {
+          "cid": "binding/form_mapping_test.go:497-497",
+          "path": "binding/form_mapping_test.go",
+          "lines": "497-497",
+          "symbol": "customUnmarshalParamHex",
+          "snippet": "type customUnmarshalParamHex int"
+        }
+      ]
+    },
+    {
+      "id": "g18",
+      "kind": "symbol",
+      "query": "authPairs.searchCredential",
+      "candidates": [
+        {
+          "cid": "auth.go:25-28",
+          "path": "auth.go",
+          "lines": "25-28",
+          "symbol": "authPair",
+          "snippet": "type authPair struct { / \tvalue string / \tuser  string"
+        },
+        {
+          "cid": "auth.go:76-89",
+          "path": "auth.go",
+          "lines": "76-89",
+          "symbol": "processAccounts",
+          "snippet": "func processAccounts(accounts Accounts) authPairs { / \tlength := len(accounts) / \tassert1(length > 0, \"Empty list of authorized credentials\")"
+        },
+        {
+          "cid": "auth.go:32-42",
+          "path": "auth.go",
+          "lines": "32-42",
+          "symbol": "authPairs.searchCredential",
+          "snippet": "func (a authPairs) searchCredential(authValue string) (string, bool) { / \tif authValue == \"\" { / \t\treturn \"\", false"
+        },
+        {
+          "cid": "src/requests/auth.py:78-80",
+          "path": "src/requests/auth.py",
+          "lines": "78-80",
+          "symbol": "AuthBase",
+          "snippet": "class AuthBase: /     \"\"\"Base class that all auth implementations derive from\"\"\""
+        },
+        {
+          "cid": "auth.go:30-30",
+          "path": "auth.go",
+          "lines": "30-30",
+          "symbol": "authPairs",
+          "snippet": "type authPairs []authPair"
+        },
+        {
+          "cid": "auth_test.go:48-78",
+          "path": "auth_test.go",
+          "lines": "48-78",
+          "symbol": "TestBasicAuthSearchCredential",
+          "snippet": "func TestBasicAuthSearchCredential(t *testing.T) { / \tpairs := processAccounts(Accounts{ / \t\t\"admin\": \"password\","
+        }
+      ]
+    },
+    {
+      "id": "g19",
+      "kind": "error",
+      "query": "how does binding report a validation failure to the handler",
+      "candidates": [
+        {
+          "cid": "routes_test.go:908-938",
+          "path": "routes_test.go",
+          "lines": "908-938",
+          "symbol": "TestIssue4818_MethodNotAllowedStillWorks",
+          "snippet": "// TestIssue4818_MethodNotAllowedStillWorks verifies the HandleMethodNotAllowed / // loop still produces a correct 405 with an Allow header after the …"
+        },
+        {
+          "cid": "docs/doc.md:563-566",
+          "path": "docs/doc.md",
+          "lines": "563-566",
+          "symbol": null,
+          "snippet": "  r.GET(\"/panic\", func(c *gin.Context) { /     // panic with a string -- the custom middleware could save this to a database or report it to the user …"
+        },
+        {
+          "cid": "docs/doc.md:27-46",
+          "path": "docs/doc.md",
+          "lines": "27-46",
+          "symbol": null,
+          "snippet": "  - [Goroutines inside a middleware](#goroutines-inside-a-middleware) / - [Logging](#logging) /   - [How to write log file](#how-to-write-log-file)"
+        },
+        {
+          "cid": "binding/form_mapping.go:199-211",
+          "path": "binding/form_mapping.go",
+          "lines": "199-211",
+          "symbol": "trySetUsingParser",
+          "snippet": "// trySetUsingParser tries to set a custom type value based on the presence of the \"parser\" tag on the field. / // If the parser tag does not exist or…"
+        },
+        {
+          "cid": "Makefile:52-63",
+          "path": "Makefile",
+          "lines": "52-63",
+          "symbol": null,
+          "snippet": ".PHONY: vet / # Examine packages and report suspicious constructs if any. / vet:"
+        },
+        {
+          "cid": "binding/binding_test.go:1069-1086",
+          "path": "binding/binding_test.go",
+          "lines": "1069-1086",
+          "symbol": "testFormBindingInvalidName",
+          "snippet": "func testFormBindingInvalidName(t *testing.T, method, path, badPath, body, badBody string) { / \tb := Form / \tassert.Equal(t, \"form\", b.Name())"
+        },
+        {
+          "cid": "binding/default_validator.go:21-21",
+          "path": "binding/default_validator.go",
+          "lines": "21-21",
+          "symbol": "SliceValidationError",
+          "snippet": "type SliceValidationError []error"
+        },
+        {
+          "cid": "binding/binding_test.go:750-755",
+          "path": "binding/binding_test.go",
+          "lines": "750-755",
+          "symbol": "TestValidationFails",
+          "snippet": "func TestValidationFails(t *testing.T) { / \tvar obj FooStruct / \treq := requestWithBody(http.MethodPost, \"/\", `{\"bar\": \"foo\"}`)"
+        },
+        {
+          "cid": "binding/binding_test.go:1088-1104",
+          "path": "binding/binding_test.go",
+          "lines": "1088-1104",
+          "symbol": "testFormBindingInvalidName2",
+          "snippet": "func testFormBindingInvalidName2(t *testing.T, method, path, badPath, body, badBody string) { / \tb := Form / \tassert.Equal(t, \"form\", b.Name())"
+        },
+        {
+          "cid": "errors.go:31-36",
+          "path": "errors.go",
+          "lines": "31-36",
+          "symbol": "Error",
+          "snippet": "// Error represents a error's specification. / type Error struct { / \tErr  error"
+        },
+        {
+          "cid": "binding/form_mapping_test.go:1019-1035",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1019-1035",
+          "symbol": "TestMappingUsingBindUnmarshalerAndTextUnmarshalerWhenOnlyTextUnmarshalerDefined",
+          "snippet": "// If someone does not specify parser=TextUnmarshaler even when it's defined for the type, gin should ignore the / // UnmarshalText logic and continue…"
+        },
+        {
+          "cid": "deprecated.go:1-12",
+          "path": "deprecated.go",
+          "lines": "1-12",
+          "symbol": null,
+          "snippet": "// Copyright 2014 Manu Martinez-Almeida. All rights reserved. / // Use of this source code is governed by a MIT style / // license that can be found i…"
+        }
+      ]
+    },
+    {
+      "id": "g20",
+      "kind": "error",
+      "query": "what happens when a route is registered twice",
+      "candidates": [
+        {
+          "cid": "routes_test.go:565-573",
+          "path": "routes_test.go",
+          "lines": "565-573",
+          "symbol": "TestRouteNotAllowedEnabled2",
+          "snippet": "func TestRouteNotAllowedEnabled2(t *testing.T) { / \trouter := New() / \trouter.HandleMethodNotAllowed = true"
+        },
+        {
+          "cid": "routes_test.go:398-435",
+          "path": "routes_test.go",
+          "lines": "398-435",
+          "symbol": "TestRouteParamsNotEmpty",
+          "snippet": "// TestRouteParamsNotEmpty tests that context parameters will be set / // even if a route with params/wildcards is registered after the context / // i…"
+        },
+        {
+          "cid": "binding/form_mapping.go:138-143",
+          "path": "binding/form_mapping.go",
+          "lines": "138-143",
+          "symbol": "setOptions",
+          "snippet": "type setOptions struct { / \tisDefaultExists bool / \tdefaultValue    string"
+        },
+        {
+          "cid": "tree_test.go:1066-1102",
+          "path": "tree_test.go",
+          "lines": "1066-1102",
+          "symbol": "TestTreeFindCaseInsensitivePathWildcardParamAndStaticChild",
+          "snippet": "func TestTreeFindCaseInsensitivePathWildcardParamAndStaticChild(t *testing.T) { / \ttree := &node{} / \t// Another variant: param route + static route u…"
+        },
+        {
+          "cid": "binding/binding_test.go:223-227",
+          "path": "binding/binding_test.go",
+          "lines": "223-227",
+          "symbol": "TestBindingJSONDisallowUnknownFields",
+          "snippet": "func TestBindingJSONDisallowUnknownFields(t *testing.T) { / \ttestBodyBindingDisallowUnknownFields(t, JSON, / \t\t\"/\", \"/\","
+        },
+        {
+          "cid": "ginS/gins.go:138-143",
+          "path": "ginS/gins.go",
+          "lines": "138-143",
+          "symbol": "Run",
+          "snippet": "// Run attaches to a http.Server and starts listening and serving HTTP requests. / // It is a shortcut for http.ListenAndServe(addr, router) / // Note…"
+        },
+        {
+          "cid": "CODE_OF_CONDUCT.md:7-15",
+          "path": "CODE_OF_CONDUCT.md",
+          "lines": "7-15",
+          "symbol": null,
+          "snippet": "## Our Standards / Examples of behavior that contributes to creating a positive environment include: / * Using welcoming and inclusive language"
+        },
+        {
+          "cid": "gin_test.go:781-814",
+          "path": "gin_test.go",
+          "lines": "781-814",
+          "symbol": "TestEngineHandleContextNoRouteWithEngineMiddleware",
+          "snippet": "func TestEngineHandleContextNoRouteWithEngineMiddleware(t *testing.T) { / \t// When engine middleware exists and NoRoute redirects via HandleContext, /…"
+        },
+        {
+          "cid": "gin.go:97-117",
+          "path": "gin.go",
+          "lines": "97-117",
+          "symbol": "Engine",
+          "snippet": "// Engine is the framework's instance, it contains the muxer, middleware and configuration settings. / // Create an instance of Engine, by using New()…"
+        },
+        {
+          "cid": "routes_test.go:113-123",
+          "path": "routes_test.go",
+          "lines": "113-123",
+          "symbol": "TestRouteQueryRegisteredByAny",
+          "snippet": "// TestRouteQueryRegisteredByAny documents that Any registers QUERY. / func TestRouteQueryRegisteredByAny(t *testing.T) { / \trouter := New()"
+        },
+        {
+          "cid": "binding/form_mapping_test.go:1019-1035",
+          "path": "binding/form_mapping_test.go",
+          "lines": "1019-1035",
+          "symbol": "TestMappingUsingBindUnmarshalerAndTextUnmarshalerWhenOnlyTextUnmarshalerDefined",
+          "snippet": "// If someone does not specify parser=TextUnmarshaler even when it's defined for the type, gin should ignore the / // UnmarshalText logic and continue…"
+        },
+        {
+          "cid": "gin_test.go:1162-1178",
+          "path": "gin_test.go",
+          "lines": "1162-1178",
+          "symbol": "TestUpdateRouteTreesCalledOnce",
+          "snippet": "// Test that updateRouteTrees is called only once / func TestUpdateRouteTreesCalledOnce(t *testing.T) { / \tSetMode(TestMode)"
+        }
+      ]
+    }
+  ]
+}

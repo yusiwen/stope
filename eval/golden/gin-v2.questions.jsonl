@@ -1,0 +1,20 @@
+{"id": "g01", "kind": "behavioural", "query": "where does a request enter the engine and get matched to a route", "hints": ["Engine.ServeHTTP", "Engine.handleHTTPRequest"]}
+{"id": "g02", "kind": "behavioural", "query": "how is the middleware chain advanced to the next handler", "hints": ["Context.Next"]}
+{"id": "g03", "kind": "behavioural", "query": "where does the engine start listening and serve", "hints": ["Engine.Run"]}
+{"id": "g04", "kind": "behavioural", "query": "how is a group prefix applied to its routes", "hints": ["RouterGroup.calculateAbsolutePath", "RouterGroup.handle"]}
+{"id": "g05", "kind": "behavioural", "query": "how are route parameters extracted into the context", "hints": ["node.getValue", "Params"]}
+{"id": "g06", "kind": "behavioural", "query": "how is a json request body bound into a struct", "hints": ["Context.BindJSON", "jsonBinding.Bind"]}
+{"id": "g07", "kind": "behavioural", "query": "how is the validator run after binding", "hints": ["validate"]}
+{"id": "g08", "kind": "behavioural", "query": "how is content negotiation used to pick a binding", "hints": ["binding.Default", "Context.ShouldBindWith"]}
+{"id": "g09", "kind": "behavioural", "query": "how is a redirect issued from a handler", "hints": ["Context.Redirect"]}
+{"id": "g10", "kind": "behavioural", "query": "where are response headers written for a render", "hints": ["Context.Render", "Context.WriteHeader"]}
+{"id": "g11", "kind": "behavioural", "query": "how does the recovery middleware catch a panic", "hints": ["Recovery", "RecoveryWithWriter"]}
+{"id": "g12", "kind": "behavioural", "query": "how are error accumulators merged into the context", "hints": ["Context.Error"]}
+{"id": "g13", "kind": "behavioural", "query": "how is the trusted proxy list parsed", "hints": ["prepareTrustedCIDRs", "Engine.SetTrustedProxies"]}
+{"id": "g14", "kind": "behavioural", "query": "where does the client ip come from when proxies are trusted", "hints": ["Context.ClientIP"]}
+{"id": "g15", "kind": "crosscut", "query": "how is a logger plugged into the engine", "hints": ["LoggerWithFormatter", "LoggerWithConfig"]}
+{"id": "g16", "kind": "symbol", "query": "Context.Abort", "hints": ["Context.Abort"]}
+{"id": "g17", "kind": "symbol", "query": "ctxParamSkips", "hints": ["Context.Param"]}
+{"id": "g18", "kind": "symbol", "query": "authPairs.searchCredential", "hints": ["searchCredential"]}
+{"id": "g19", "kind": "error", "query": "how does binding report a validation failure to the handler", "hints": ["Error", "SliceValidationError"]}
+{"id": "g20", "kind": "error", "query": "what happens when a route is registered twice", "hints": ["addRoute"]}

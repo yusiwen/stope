@@ -1,0 +1,80 @@
+{"id": "r01", "kind": "behavioural", "query": "where does a session actually put the request on the wire", "hints": ["Session.send", "HTTPAdapter.send"]}
+{"id": "r02", "kind": "behavioural", "query": "how are session level settings merged with per-request settings", "hints": ["merge_setting"]}
+{"id": "r03", "kind": "behavioural", "query": "how are hooks combined from the session and the request", "hints": ["merge_hooks"]}
+{"id": "r04", "kind": "behavioural", "query": "where is the request prepared before it is sent", "hints": ["Session.prepare_request", "PreparedRequest.prepare"]}
+{"id": "r05", "kind": "behavioural", "query": "how does a redirect chain get followed", "hints": ["SessionRedirectMixin.resolve_redirects", "resolve_redirects"]}
+{"id": "r06", "kind": "behavioural", "query": "which code decides that a redirect should not be followed", "hints": ["should_strip_auth"]}
+{"id": "r07", "kind": "behavioural", "query": "how is the url of a redirect rewritten to an absolute url", "hints": ["SessionRedirectMixin.rebuild_url", "urljoin"]}
+{"id": "r08", "kind": "behavioural", "query": "how are cookies carried from a response back into the next request", "hints": ["extract_cookies_to_jar", "get_cookie_header"]}
+{"id": "r09", "kind": "behavioural", "query": "where are the cookies for a prepared request actually set", "hints": ["RequestsCookieJar", "prepare_cookies"]}
+{"id": "r10", "kind": "behavioural", "query": "how is basic auth header string built", "hints": ["_basic_auth_str", "HTTPBasicAuth"]}
+{"id": "r11", "kind": "behavioural", "query": "how does digest authentication answer the challenge", "hints": ["HTTPDigestAuth"]}
+{"id": "r12", "kind": "behavioural", "query": "where does the body get turned into bytes for sending", "hints": ["prepare_body", "prepare_content_length"]}
+{"id": "r13", "kind": "behavioural", "query": "how is a file upload body built from files and data", "hints": ["_encode_files"]}
+{"id": "r14", "kind": "behavioural", "query": "how is form data encoded when data is a dict", "hints": ["_encode_params"]}
+{"id": "r15", "kind": "behavioural", "query": "where does the streaming response body get iterated in chunks", "hints": ["iter_content"]}
+{"id": "r16", "kind": "behavioural", "query": "how is gzip decoding applied to a streamed response", "hints": ["iter_content", "stream_decode_response_unicode"]}
+{"id": "r17", "kind": "behavioural", "query": "how does json parsing of a response work", "hints": ["Response.json"]}
+{"id": "r18", "kind": "behavioural", "query": "how does the session pick an adapter for a url", "hints": ["get_adapter"]}
+{"id": "r19", "kind": "behavioural", "query": "how is a connection pool created for https with client certificates", "hints": ["cert_verify", "init_poolmanager"]}
+{"id": "r20", "kind": "behavioural", "query": "how are proxies resolved from the environment", "hints": ["resolve_proxies", "get_environ_proxies"]}
+{"id": "r21", "kind": "behavioural", "query": "how is https proxy tunnelling set up", "hints": ["proxy_manager_for"]}
+{"id": "r22", "kind": "behavioural", "query": "where does the http error status get raised to the user", "hints": ["raise_for_status"]}
+{"id": "r23", "kind": "behavioural", "query": "how is the default user agent string composed", "hints": ["default_user_agent"]}
+{"id": "r24", "kind": "behavioural", "query": "how are default headers shared without mutation", "hints": ["default_headers"]}
+{"id": "r25", "kind": "behavioural", "query": "how does the api level request function create a session", "hints": ["request", "Session"]}
+{"id": "r26", "kind": "symbol", "query": "Session.send", "hints": ["Session.send"]}
+{"id": "r27", "kind": "symbol", "query": "resolve_redirects", "hints": ["resolve_redirects"]}
+{"id": "r28", "kind": "symbol", "query": "HTTPAdapter.cert_verify", "hints": ["cert_verify"]}
+{"id": "r29", "kind": "symbol", "query": "PreparedRequest.prepare_url", "hints": ["prepare_url"]}
+{"id": "r30", "kind": "symbol", "query": "CaseInsensitiveDict", "hints": ["CaseInsensitiveDict"]}
+{"id": "r31", "kind": "symbol", "query": "morsel_to_cookie", "hints": ["morsel_to_cookie"]}
+{"id": "r32", "kind": "symbol", "query": "should_bypass_proxies", "hints": ["should_bypass_proxies"]}
+{"id": "r33", "kind": "symbol", "query": "guess_json_utf", "hints": ["guess_json_utf"]}
+{"id": "r34", "kind": "symbol", "query": "parse_header_links", "hints": ["parse_header_links"]}
+{"id": "r35", "kind": "symbol", "query": "super_len", "hints": ["super_len"]}
+{"id": "r36", "kind": "symbol", "query": "check_header_validity", "hints": ["check_header_validity"]}
+{"id": "r37", "kind": "symbol", "query": "dispatch_hook", "hints": ["dispatch_hook"]}
+{"id": "r38", "kind": "symbol", "query": "MockRequest", "hints": ["MockRequest"]}
+{"id": "r39", "kind": "symbol", "query": "_urllib3_request_context", "hints": ["_urllib3_request_context"]}
+{"id": "r40", "kind": "symbol", "query": "IterSlices", "hints": ["iter_slices"]}
+{"id": "r41", "kind": "symbol", "query": "Response.iter_lines", "hints": ["iter_lines"]}
+{"id": "r42", "kind": "symbol", "query": "SOCKSProxyManager", "hints": ["SOCKSProxyManager"]}
+{"id": "r43", "kind": "symbol", "query": "urldefragauth", "hints": ["urldefragauth"]}
+{"id": "r44", "kind": "symbol", "query": "to_native_string", "hints": ["to_native_string"]}
+{"id": "r45", "kind": "symbol", "query": "LookupDict", "hints": ["LookupDict"]}
+{"id": "r46", "kind": "error", "query": "when is TooManyRedirects raised", "hints": ["TooManyRedirects"]}
+{"id": "r47", "kind": "error", "query": "what error is raised for an invalid url scheme", "hints": ["InvalidSchema"]}
+{"id": "r48", "kind": "error", "query": "where is MissingSchema raised", "hints": ["MissingSchema"]}
+{"id": "r49", "kind": "error", "query": "how is a connection timeout converted into requests own exception", "hints": ["ConnectTimeout", "ConnectionError"]}
+{"id": "r50", "kind": "error", "query": "how is a read timeout detected and wrapped", "hints": ["ReadTimeout"]}
+{"id": "r51", "kind": "error", "query": "where is content decoding failure turned into an exception", "hints": ["ContentDecodingError"]}
+{"id": "r52", "kind": "error", "query": "how does a truncated chunked response get detected", "hints": ["ChunkedEncodingError"]}
+{"id": "r53", "kind": "error", "query": "what happens when the stream was already consumed", "hints": ["StreamConsumedError"]}
+{"id": "r54", "kind": "error", "query": "how are urllib3 retry errors surfaced", "hints": ["RetryError"]}
+{"id": "r55", "kind": "error", "query": "when does requests raise URLRequired", "hints": ["URLRequired"]}
+{"id": "r56", "kind": "error", "query": "how is an invalid header value rejected", "hints": ["InvalidHeader", "check_header_validity"]}
+{"id": "r57", "kind": "error", "query": "how does a json decode error become requests own error", "hints": ["JSONDecodeError"]}
+{"id": "r58", "kind": "error", "query": "where is the proxy auth error handled", "hints": ["ProxyError"]}
+{"id": "r59", "kind": "error", "query": "how does the session surface an ssl verification failure", "hints": ["SSLError"]}
+{"id": "r60", "kind": "error", "query": "what error class does every requests exception inherit", "hints": ["RequestException"]}
+{"id": "r61", "kind": "crosscut", "query": "where are both the request side and the response side of cookies handled", "hints": ["extract_cookies_to_jar", "prepare_cookies"]}
+{"id": "r62", "kind": "crosscut", "query": "which code strips the authorization header when a redirect leaves the host", "hints": ["should_strip_auth", "rebuild_auth"]}
+{"id": "r63", "kind": "crosscut", "query": "how is a timeout split into connect and read timeouts", "hints": ["TimeoutSauce", "timeout"]}
+{"id": "r64", "kind": "crosscut", "query": "where is the body rewound before a retry", "hints": ["rewind_body"]}
+{"id": "r65", "kind": "crosscut", "query": "how is the request url requoted after being parsed", "hints": ["requote_uri"]}
+{"id": "r66", "kind": "crosscut", "query": "where does content length come from when the body is a file", "hints": ["prepare_content_length", "super_len"]}
+{"id": "r67", "kind": "crosscut", "query": "which function decides the encoding of a response text body", "hints": ["get_encoding_from_headers"]}
+{"id": "r68", "kind": "crosscut", "query": "how does a response decide it is a redirect", "hints": ["is_redirect"]}
+{"id": "r69", "kind": "crosscut", "query": "where are response links from the link header parsed", "hints": ["parse_header_links", "links"]}
+{"id": "r70", "kind": "crosscut", "query": "how are netrc credentials picked up for a url", "hints": ["get_netrc_auth"]}
+{"id": "r71", "kind": "crosscut", "query": "which code chooses which proxy applies to a given url", "hints": ["select_proxy"]}
+{"id": "r72", "kind": "crosscut", "query": "how is a prepared request copied with changed settings", "hints": ["PreparedRequest.copy"]}
+{"id": "r73", "kind": "crosscut", "query": "where does the session mount a custom adapter", "hints": ["Session.mount"]}
+{"id": "r74", "kind": "crosscut", "query": "how is a session closed and its pools released", "hints": ["Session.close"]}
+{"id": "r75", "kind": "crosscut", "query": "where are environment proxies read once for the whole session", "hints": ["Session.__init__", "resolve_proxies"]}
+{"id": "r76", "kind": "crosscut", "query": "how does the library expose its status code names", "hints": ["LookupDict", "status_codes"]}
+{"id": "r77", "kind": "crosscut", "query": "where is the request method upper cased", "hints": ["PreparedRequest.prepare_method"]}
+{"id": "r78", "kind": "crosscut", "query": "how is a url fragment removed before sending", "hints": ["urldefragauth"]}
+{"id": "r79", "kind": "crosscut", "query": "where is the response history filled in", "hints": ["history", "resolve_redirects"]}
+{"id": "r80", "kind": "crosscut", "query": "how can a redirect be followed to the same host but with a different scheme", "hints": ["should_strip_auth"]}

@@ -10,3 +10,5 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+# annotation round state: tokens and per-annotator answers are private
+eval/annotation/state/

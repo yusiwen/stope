@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer annotation</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1e222b; --line: #2a2f3a;
+    --fg: #e7eaf0; --muted: #98a2b3; --accent: #6ea8fe; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f6f7f9; --panel:#fff; --panel-2:#f0f2f6; --line:#d8dde6; --fg:#111827; --muted:#5b6472; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--panel); border-bottom:1px solid var(--line); padding:10px 18px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  header .who { color:var(--muted); font-size:13px; }
+  header .spacer { flex:1; }
+  button { font:inherit; color:var(--fg); background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.dim { opacity:.45; cursor:not-allowed; }
+  button.ghost { background:transparent; }
+  main { max-width:1000px; margin:0 auto; padding:22px 18px 80px; }
+  .progress { height:6px; background:var(--panel-2); border-radius:999px; overflow:hidden; margin-bottom:18px; }
+  .progress > i { display:block; height:100%; width:0; background:var(--accent); transition:width .15s; }
+  .q { font-size:21px; line-height:1.35; margin:0 0 4px; }
+  .meta { color:var(--muted); font-size:13px; margin-bottom:16px; }
+  .cand { display:block; width:100%; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:11px 13px; margin:0 0 9px; cursor:pointer; }
+  .cand .top { display:flex; gap:9px; align-items:baseline; flex-wrap:wrap; }
+  .key { display:inline-flex; width:22px; height:22px; align-items:center; justify-content:center; border-radius:6px; background:var(--panel-2); color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .path { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13.5px; }
+  .sym { color:var(--accent); font-family:ui-monospace,monospace; font-size:12.5px; }
+  .snip { color:var(--muted); font-family:ui-monospace,monospace; font-size:12px; margin-top:5px; white-space:pre-wrap; word-break:break-word; }
+  .cand.sel { border-color:var(--ok); background:color-mix(in srgb, var(--ok) 10%, var(--panel)); }
+  .cand.sel .key { background:var(--ok); color:#052e16; }
+  .cand.unk { border-color:var(--warn); }
+  .row { display:flex; gap:10px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  .msg { margin-top:14px; padding:10px 12px; border-radius:8px; font-size:13.5px; display:none; border:1px solid var(--line); background:var(--panel-2); }
+  .msg.show { display:block; }
+  .msg.warn { border-color:var(--warn); }
+  .msg.bad { border-color:var(--bad); }
+  .msg.ok { border-color:var(--ok); }
+  .hint { color:var(--muted); font-size:12.5px; }
+  kbd { font-family:ui-monospace,monospace; font-size:11.5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:1px 5px; background:var(--panel-2); }
+</style>
+</head>
+<body>
+<header>
+  <strong>Which snippet answers the question?</strong>
+  <span class="who" id="who"></span>
+  <span class="spacer"></span>
+  <span class="who" id="count"></span>
+  <button class="ghost" id="prev">← Prev</button>
+  <button class="ghost" id="next">Next →</button>
+  <button id="export" aria-disabled="true" class="dim">Export answers</button>
+</header>
+<main>
+  <div class="progress"><i id="bar"></i></div>
+  <h1 class="q" id="q"></h1>
+  <div class="meta" id="meta"></div>
+  <div id="cands"></div>
+  <div class="row">
+    <button class="ghost" id="unknown">Not in this list (U)</button>
+    <span class="hint">keys <kbd>1</kbd>–<kbd>9</kbd> pick · <kbd>u</kbd> not listed · <kbd>←</kbd><kbd>→</kbd> move</span>
+  </div>
+  <div class="msg" id="msg"></div>
+</main>
+<script>
+const PACKET = @@PACKET@@;
+const TOKEN = @@TOKEN@@;
+const LABEL = @@LABEL@@;
+let ANSWERS = @@ANSWERS@@;
+let index = 0;
+
+const $ = (id) => document.getElementById(id);
+const items = PACKET.items;
+const answers = ANSWERS.by_id || {};
+
+function answerOf(item) { return answers[item.id] || null; }
+function labelledCount() { return items.filter((it) => answerOf(it) !== null).length; }
+
+function message(kind, text) {
+  const el = $("msg");
+  el.className = "msg show " + kind;
+  el.textContent = text;
+}
+
+function clearMessage() { $("msg").className = "msg"; $("msg").textContent = ""; }
+
+async function save() {
+  const body = JSON.stringify({ by_id: answers });
+  try {
+    const res = await fetch("/api/answers/" + TOKEN, { method: "POST", headers: { "content-type": "application/json" }, body });
+    if (!res.ok) throw new Error(await res.text());
+  } catch (err) {
+    message("bad", "Could not save: " + err.message + " — keep this tab open and try again.");
+  }
+}
+
+function render() {
+  const item = items[index];
+  const picked = answerOf(item);
+  $("q").textContent = item.query;
+  $("meta").textContent = `item ${index + 1} of ${items.length} · ${item.repo || PACKET.repo} · ${item.kind} · ${item.candidates.length} candidates`;
+  const box = $("cands");
+  box.textContent = "";
+  item.candidates.forEach((cand, i) => {
+    const btn = document.createElement("button");
+    btn.className = "cand" + (picked === cand.cid ? " sel" : "") + (picked === "__unknown__" ? "" : "");
+    btn.dataset.cid = cand.cid;
+    const key = i < 9 ? String(i + 1) : "·";
+    btn.innerHTML = `<div class="top"><span class="key">${key}</span><span class="path">${escapeHtml(cand.path)}:${cand.lines}</span>` +
+      (cand.symbol ? `<span class="sym">${escapeHtml(cand.symbol)}</span>` : "") +
+      `</div><div class="snip">${escapeHtml(cand.snippet)}</div>`;
+    btn.addEventListener("click", () => pick(cand.cid));
+    box.appendChild(btn);
+  });
+  const unk = $("unknown");
+  unk.className = "ghost" + (picked === "__unknown__" ? " unk" : "");
+  if (picked === "__unknown__") unk.style.borderColor = "var(--warn)"; else unk.style.borderColor = "";
+  const labelled = labelledCount();
+  $("bar").style.width = (100 * labelled / items.length).toFixed(1) + "%";
+  $("count").textContent = `${labelled}/${items.length} answered`;
+  const exportBtn = $("export");
+  const ready = labelled === items.length;
+  exportBtn.className = ready ? "" : "dim";
+  exportBtn.setAttribute("aria-disabled", ready ? "false" : "true");
+}
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+function pick(cid) {
+  answers[items[index].id] = cid;
+  clearMessage();
+  save();
+  if (index < items.length - 1) index += 1;
+  render();
+}
+
+function markUnknown() {
+  answers[items[index].id] = "__unknown__";
+  clearMessage();
+  save();
+  if (index < items.length - 1) index += 1;
+  render();
+}
+
+$("who").textContent = "annotator " + LABEL;
+$("prev").addEventListener("click", () => { if (index > 0) index -= 1; clearMessage(); render(); });
+$("next").addEventListener("click", () => { if (index < items.length - 1) index += 1; clearMessage(); render(); });
+$("unknown").addEventListener("click", markUnknown);
+
+$("export").addEventListener("click", async (event) => {
+  const labelled = labelledCount();
+  if (labelled !== items.length) {
+    event.preventDefault();
+    const missing = items.length - labelled;
+    message("warn", `Export is blocked: ${missing} item(s) still unanswered. Every item needs a decision — pick a candidate, or press U for "not in this list".`);
+    return;
+  }
+  const unk = items.filter((it) => answerOf(it) === "__unknown__").length;
+  const share = unk / items.length;
+  if (share > 0.3 && !confirm(`${unk} of ${items.length} items (${Math.round(share * 100)}%) are "not in this list". Export anyway?`)) {
+    return;
+  }
+  const res = await fetch("/api/export/" + TOKEN);
+  if (!res.ok) { message("bad", await res.text()); return; }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "answers-" + LABEL + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  message("ok", "Exported. Send the file back; the round is complete when both annotators have.");
+  $("export").setAttribute("aria-disabled", "true");
+  $("export").className = "dim";
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA") return;
+  const item = items[index];
+  if (event.key >= "1" && event.key <= "9") {
+    const i = Number(event.key) - 1;
+    if (i < item.candidates.length) pick(item.candidates[i].cid);
+  } else if (event.key.toLowerCase() === "u") {
+    markUnknown();
+  } else if (event.key === "ArrowLeft" && index > 0) {
+    index -= 1; clearMessage(); render();
+  } else if (event.key === "ArrowRight" && index < items.length - 1) {
+    index += 1; clearMessage(); render();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
