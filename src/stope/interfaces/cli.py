@@ -1680,6 +1680,13 @@ def _bench_m9(args: argparse.Namespace) -> int:
         "mrr_ann": ann["mrr"],
     }
 
+    # The curve, flattened: a chapter that prints one row of it can only argue one point, and the argument
+    # this milestone makes is about where the trade sits, not about a single operating point.
+    for name, row in scale["by_ef"].items():
+        suffix = name.replace("ef_", "ef")
+        metrics[f"recall_at_10_1m_{suffix}"] = row["recall_at_10"]
+        metrics[f"p95_ms_1m_{suffix}"] = row["p95_ms"]
+
     verdicts["ann_latency_1m"] = {
         "bar": "measured p95 < 300 ms at 1M vectors",
         "value": f"{best_row['p95_ms']} ms at {scale['count']:,} vectors ({best_name}), build {scale['build_s']} s",
