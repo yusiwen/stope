@@ -15,8 +15,8 @@ milestone that measures them instead of assuming them. Measured on the machine t
 | second language | parses and chunks with the same instrument | Go: 119/119 files chunked, boundaries clean, hit@5 1.0 on a 10-row symbol set | green |
 | multi-repo | two repos in one index, hits name their repo | 2 repos, 4,046 chunks, filtered hit@5 0.9062 against 0.8438 unfiltered | green |
 | scale, lexical | 10k files cold < 60 s | **0.82 s** for 10k files / 40k chunks; 100k projected at 8.2 s | green |
-| scale, with embeddings | (same row, default configuration) | 368 chunks/s -> **108.7 s** for 10k files | **red** |
-| query latency | p95 < 300 ms at 1M chunks | 51.9 ms at 4,046 chunks -> **519 ms projected at 1M** | **red** |
+| scale, with embeddings | (same row, default configuration) | 355 chunks/s -> **112.6 s** for 10k files | **red** |
+| query latency | p95 < 300 ms at 1M chunks | 35.3 ms at 4,046 chunks -> **353 ms projected at 1M** | **red** |
 | incremental | one edited file < 3 s | 217 ms (lexical, 10k-file corpus) | green |
 | crash safety | interruption never leaves a half-built index | SIGKILL mid-index -> `verify` ok | green |
 | robustness | a parse failure degrades one file, not the run | degraded file counted, run completes | green |
@@ -26,14 +26,20 @@ milestone that measures them instead of assuming them. Measured on the machine t
 
 Two rows are red, and both are red for a *specific, fixable* reason rather than because the engine is slow:
 
-1. **Embedding throughput.** 368 chunks/s with `bge-small-en-v1.5` on CPU (ONNX). 40k chunks = 109 s. The
+1. **Embedding throughput.** 355 chunks/s with `bge-small-en-v1.5` on CPU (ONNX). 40k chunks = 113 s. The
    row was written as "10k files cold index < 60 s" without distinguishing the lexical path from the dense
    one — and the difference is three orders of magnitude. Green requires one of: a smaller/quantised
    embedder, batching across cores, or making embeddings lazily built in the background.
 2. **Query latency at 1M chunks.** The dense signal is an *exact* sweep (ADR §M3: no ANN index at 1,734
-   chunks), so query cost is linear in chunk count: 51.9 ms at ~4k chunks projects to ~519 ms at 1M. Green
+   chunks), so query cost is linear in chunk count: ~35 ms at ~4k chunks projects to ~353 ms at 1M. Green
    requires an ANN index (HNSW/IVF) — the thing M3 deliberately deferred until the data justified it. This
    measurement is that justification.
+
+   **The number is noisy, the conclusion is not.** Four consecutive runs of this benchmark projected 353,
+   360, 384 and 519 ms at 1M — query p95 itself moved between 36 and 52 ms, on a machine that was also
+   serving a 27B model. The verdict (red) was identical in all four, with a 1.2× spread in the figure. A
+   single-run projection quoted to three significant digits would be exactly the kind of precision this
+   project spends chapters arguing against.
 
 ## Decision
 
