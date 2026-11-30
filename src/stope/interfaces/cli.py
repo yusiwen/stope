@@ -219,6 +219,64 @@ def cmd_find(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from ..doctor import run as run_doctor
+
+    db_path = _db_for(args)
+    conn = connect(db_path)
+    try:
+        report = run_doctor(
+            conn,
+            root=args.root,
+            backend=args.embed_backend,
+            model=args.embed_model,
+            probe_embedding=not args.no_embed_probe,
+            probe_latency=not args.no_latency_probe,
+        )
+    finally:
+        conn.close()
+
+    if args.json:
+        _emit({"db": str(db_path), **report}, True)
+        return 0
+
+    index = report["index"]
+    env = report["environment"]
+    print(f"stope doctor — {db_path}")
+    print(
+        f"  index      {index['files']} files, {index['chunks']} chunks, repos {', '.join(index['repos']) or '—'}"
+        f"  schema {index['schema_version']}"
+    )
+    kinds = ", ".join(f"{kind} {count}" for kind, count in sorted(index["kinds"].items()))
+    print(f"  chunks     {kinds}")
+    print(
+        f"  on disk    {index['db_bytes'] / (1024 * 1024):.1f} MB"
+        f"  ({index['bytes_per_chunk']} bytes/chunk)"
+    )
+    print(
+        f"  machine    {env['platform']}, python {env['python']}, sqlite {env['sqlite']}"
+        f" (fts5 {env['fts5']}), embed {env['embed_backend']}"
+    )
+    print(f"  cache      {env['model_cache']} ({env['model_cache_mb']} MB)")
+    latency = report["latency"]
+    if latency.get("measured"):
+        print(
+            f"  latency    p50 {latency['p50_ms']} ms, p95 {latency['p95_ms']} ms"
+            f" over {latency['samples']} queries on {latency['chunks']} chunks"
+            f"  [signal={latency['signal']} rerank={latency['rerank']}]"
+        )
+    print()
+    print("  acceptance rows (bars from CHARTER §4)")
+    for row in report["rows"]:
+        mark = "ok  " if row["ok"] else "RED "
+        print(f"    [{mark}] {row['label']:<26} {row['value']:<52} (bar: {row['bar']})")
+        if row["hint"]:
+            print(f"           {'':<26} -> {row['hint']}")
+    print()
+    print(f"  verdict: {report['verdict']}")
+    return 0 if report["verdict"] == "ok" else 1
+
+
 def cmd_embed(args: argparse.Namespace) -> int:
     db_path = _db_for(args)
     conn = connect(db_path)
@@ -1430,6 +1488,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_find)
+
+    p = sub.add_parser("doctor", help="measure this machine and this index against the acceptance bars")
+    p.add_argument("--root")
+    p.add_argument("--db")
+    p.add_argument("--embed-backend", choices=["fastembed", "hashing"])
+    p.add_argument("--embed-model")
+    p.add_argument("--no-embed-probe", action="store_true", help="skip the embedding-throughput measurement")
+    p.add_argument("--no-latency-probe", action="store_true", help="skip the query-latency measurement")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("embed", help="embed the chunks that have no vector yet (resumable)")
     p.add_argument("--db")

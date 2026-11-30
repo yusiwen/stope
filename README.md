@@ -17,6 +17,11 @@ companion book, *Search over Source*.
 - `stope index <repo>` — scan, filter (binaries, secrets, vendored trees), chunk, store in SQLite
 - `stope find "<query>"` — lexical, dense or fused retrieval (`--signal bm25|dense|fused`),
   `--explain` shows the evidence behind each rank
+- `stope doctor` — measures **this** machine and **this** index against the charter's acceptance bars:
+  query latency (p50/p95 over sampled queries), embedding throughput on the index's own chunks, dense
+  coverage with an ETA, disk cost, and the environment (sqlite/FTS5, model, cache). Refuses to quote a
+  recorded benchmark, and says when a row is within noise of its bar
+- `stope embed` — embeds the chunks that have no vector yet, in committed batches, resumable
 - `stope stat` — parse coverage per language plus integrity checks
 - `stope verify` — read-only integrity check (orphan chunks, FTS divergence, duplicate ordinals)
 - `stope eval --golden …` — symbol-level scoring (`hit@1`, `hit@5`, `MRR`) with an optional
