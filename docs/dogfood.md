@@ -25,7 +25,7 @@ file exists so that the claim has a record instead of a memory.
 
 | Day | Date | Task (real work) | Used stope? | Fell back to | What broke / what was missing |
 |---|---|---|---|---|---|
-| 0 | 2026-11-30 | Setup: README install path re-tested from a pristine environment. README said `uv tool install stope`, which fails — the package is not on PyPI. `pyproject.toml` reported version 0.7.0 while tags said v0.9.0. | n/a | n/a | **Both fixed today**: README now documents the git install and `pyproject.toml` says 0.9.0. A version number that lags its tag is the same class of error as a benchmark that quotes the wrong run. |
+| 0 | 2026-11-30 | Setup: README install path re-tested from a pristine environment | n/a | n/a | **Three defects, all fixed today.** (1) README said `uv tool install stope`; the package is not on PyPI, so the documented path fails. (2) `pyproject.toml` reported 0.7.0 while tags said v0.9.0, so an install from git printed the wrong version. (3) `stope find` against a missing index raised `sqlite3.OperationalError: no such table: repos` — a traceback as a stranger's first experience. All three are the same species: a record asserting something the tool does not do. |
 
 ## Open questions this log is meant to answer
 
