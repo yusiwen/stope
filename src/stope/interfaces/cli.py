@@ -148,7 +148,7 @@ def cmd_index(args: argparse.Namespace) -> int:
             max_chars=args.max_chars,
             force=args.force,
             dense=not args.no_dense,
-            defer_embedding=getattr(args, "defer_embedding", False),
+            defer_embedding=getattr(args, "dense", "defer") == "defer",
             backend=args.embed_backend,
             model=args.embed_model,
         )
@@ -165,7 +165,7 @@ def cmd_index(args: argparse.Namespace) -> int:
         print(f"  chunks: {stats.chunks} new/updated, {stats.reused_chunks} reused")
         if stats.embed_model:
             print(f"  embedded: {stats.chunks_embedded} ({stats.embed_model})")
-        elif getattr(args, "defer_embedding", False):
+        elif getattr(args, "dense", "defer") == "defer":
             print("  vectors: deferred — searchable now, run `stope embed` to finish the dense signal")
         print(f"  elapsed: {stats.elapsed_ms} ms")
         if stats.skip_reasons:
@@ -1454,9 +1454,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS)
     p.add_argument("--no-dense", action="store_true", help="skip embeddings (lexical-only index)")
     p.add_argument(
-        "--defer-embedding",
-        action="store_true",
-        help="write the index now and leave vectors pending; finish later with `stope embed`",
+        "--dense",
+        choices=["defer", "now"],
+        default="defer",
+        help="defer (default): index is searchable in seconds, vectors stream in with `stope embed`;"
+        " now: block until every chunk has a vector",
     )
     p.add_argument("--embed-backend", choices=["fastembed", "hashing"])
     p.add_argument("--embed-model")

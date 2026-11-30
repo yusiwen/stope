@@ -135,6 +135,12 @@ def search_dense(
     ids: np.ndarray | None = None,
     repos: Sequence[str] | None = None,
 ) -> list[Hit]:
+    # Nothing embedded yet: the dense list is empty by definition, so returning it before loading the
+    # embedder is not an optimisation of the *answer*, it is the same answer without a 600 ms model load.
+    # A deferred index is the normal case for the first minutes of a repository's life, not an edge case.
+    if vectors.vector_count(conn) == 0:
+        return []
+
     embedder = embedder or get_embedder()
     query_vec = embedder.embed([query])[0]
     # Over-fetch when a repo filter is applied: the exact sweep has no reason to know about repos, so the

@@ -62,6 +62,20 @@ def test_fused_search_on_an_empty_vector_table_still_answers(deferred: sqlite3.C
     assert hits
 
 
+def test_empty_vector_table_never_loads_the_embedder(deferred: sqlite3.Connection) -> None:
+    """A deferred index is normal, not an edge case: paying a 600 ms model load to fuse nothing is a bug."""
+
+    class Exploding:
+        name = "exploding"
+
+        def embed(self, texts):
+            raise AssertionError("the embedder must not be touched when there is nothing to embed")
+
+    hits = search(deferred, "handler_7", k=3, signal="fused", alpha=0.6, embedder=Exploding())
+    assert hits
+    assert search(deferred, "handler_7", k=3, signal="dense", embedder=Exploding()) == []
+
+
 def test_embed_pending_finishes_the_dense_signal(deferred: sqlite3.Connection) -> None:
     before = dense_coverage(deferred)
     result = embed_pending(deferred, backend="hashing", batch=4)
