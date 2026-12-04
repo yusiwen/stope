@@ -4,19 +4,22 @@ An offline, incremental **code retrieval engine**. One SQLite file, one command,
 network.
 
 `stope` indexes a repository into chunks that map back to `file:line`, retrieves them with BM25 over
-FTS5, and is being extended toward fused lexical + structural + semantic retrieval. It exists so that
-an agent — or a person — can find the right code without reading the whole tree.
+FTS5 or dense embeddings, fuses the two signals, and reorders the top of the list with a structural
+reranker. It exists so that an agent — or a person — can find the right code without reading the whole
+tree.
 
 The design decisions, the failures and the measurements behind each step are documented in the
 companion book, *Search over Source*.
 
 ## Status
 
-**M7 (second language, multi-repo, measured SLOs).** Working today:
+**v0.9.0 (M9 — approximate retrieval; all nine charter milestones closed).** Working today:
 
 - `stope index <repo>` — scan, filter (binaries, secrets, vendored trees), chunk, store in SQLite
 - `stope find "<query>"` — lexical, dense or fused retrieval (`--signal bm25|dense|fused`),
   `--explain` shows the evidence behind each rank
+- `stope ann --build` — build the HNSW sidecar `find --ann` queries; opt-in, the exact sweep is the
+  default
 - `stope doctor` — measures **this** machine and **this** index against the charter's acceptance bars:
   query latency (p50/p95 over sampled queries), embedding throughput on the index's own chunks, dense
   coverage with an ETA, disk cost, and the environment (sqlite/FTS5, model, cache). Refuses to quote a
@@ -51,7 +54,8 @@ against 1.0 and 525.7 ms when file granularity is forced with `--reuse file`. A 
 nothing.
 
 Note for interactive use: a one-shot CLI call with a dense signal also pays ~285 ms to load the
-embedding model. `--signal bm25` avoids it entirely; a resident process (MCP, M6) is the real fix.
+embedding model. `--signal bm25` avoids it entirely; `stope mcp` avoids it by staying up, and is the
+real fix (see below).
 
 Model weights are cached at `$STOPE_MODEL_CACHE`, else `$XDG_CACHE_HOME/stope/models`, else
 `~/.cache/stope/models` (~65 MB for `bge-small-en-v1.5`). The path is explicit because fastembed
@@ -68,14 +72,17 @@ file is chunked through the same profile mechanism as Python — `stope index gi
 a ten-row golden set: hit@5 1.000 / MRR 0.950. On the two-repo index the Python set scores 0.9062 filtered
 against 0.8438 unfiltered.
 
-Dense indexing is optional and deferred: `stope index --defer-embedding` writes chunks in milliseconds and
-leaves vectors pending, `stope embed` finishes them in resumable batches, and `find --signal fused` on a
-partly embedded index reports exactly how much of the dense signal it has. Measured on this CPU: lexical
-119 files in 118 ms, the same corpus embedded at ~15k characters/s (over two hours for a 10k-file repository),
-which is why serving first and embedding later is the default story rather than a speed optimisation.
+Dense indexing is deferred by default: `stope index` writes chunks in milliseconds and leaves vectors
+pending (`--dense now` blocks until every chunk has one), `stope embed` finishes them in resumable
+batches, and `find --signal fused` on a partly embedded index reports exactly how much of the dense
+signal it has. Measured on this CPU: lexical 119 files in 118 ms, the same corpus embedded at ~15k
+characters/s — over two hours for a 10k-file repository. That gap (G1) is still open, and the answer
+was to stop blocking on it, not to quantise the model: quantising would change the vectors and move
+every ranking above.
 
-Not yet: packaging, `doctor`, and default lazy indexing wired into the CLI flow (M8); an ANN index and a
-faster embedding pass (M9).
+Approximate retrieval is opt-in. `stope ann --build` writes an HNSW sidecar and `find --ann` queries
+it; the default stays the exact sweep, which at these sizes is both faster and more accurate. The
+graph pays off past tens of thousands of chunks.
 
 ## Why the incremental decision is per chunk
 
@@ -131,17 +138,14 @@ $ stope find "send the prepared request" -k 3
    3. requests/models.py:317-368    score=3.2204  [prepare]
 ```
 
-## What it does not do (yet)
+## What it does not do
 
-| Limitation | Lands at |
+| Limitation | Why it stands |
 |---|---|
-| No reranking; ranking is whatever BM25 + cosine agreement says | M5 |
 | Renaming a symbol or moving a file still re-embeds (both are in the embedded text) | by design; see ADR-0011 |
-| Dense retrieval needs 45 s to index and ~40 ms per query | accepted at M3; measured in every benchmark |
-| No ANN index: exact cosine over the whole matrix | until a few hundred thousand chunks (M7) |
-| CJK text is one token per run (FTS5 `unicode61`): no word-level match | recorded in every benchmark, revisit at M3 |
-| Per-file incrementality: one edited line re-chunks the file | M4 (chunk-level lineage) |
-| Single repository | M7 |
+| Dense retrieval needs 45 s to index and ~40 ms per query | accepted at M3; deferred by default, not removed |
+| Approximate search is opt-in (`find --ann` over a built sidecar); the default is the exact sweep | M9: at these sizes the graph is slower and less accurate |
+| CJK text is one token per run (FTS5 `unicode61`): no word-level match | a tokeniser property; `src/stope/search.py` |
 
 ## Layout
 
@@ -153,14 +157,16 @@ src/stope/
   chunk.py         paragraph-window chunker, the fallback for prose
   embed.py         embedding backends (fastembed; hashing for offline tests)
   vectors.py       vector storage + exact cosine search
+  ann.py           the opt-in HNSW sidecar, with its own recall measurement
   index.py         SQLite schema, incremental update, integrity checks
   search.py        bm25 | dense | fused retrieval, plus the two-stage plumbing
   rerank.py        second stage: structural features (one tuned strength) and a cross-encoder
+  doctor.py        `stope doctor`: this machine and this index against the acceptance bars
   mcp_server.py    MCP over stdio: initialize / tools/list / tools/call, four tools
   mcp_client.py    in-process and subprocess clients (the subprocess one is what proves the transport)
   workflow.py      the friction test: locate, edit, pass tests — scripted or model-driven policy
   eval/            golden set, coverage, boundary integrity, incremental equivalence
-  interfaces/      cli (mcp and api arrive later)
+  interfaces/      cli — every subcommand listed above, `mcp` and `workflow` included
 docs/adr/          architecture decision records
 ```
 
